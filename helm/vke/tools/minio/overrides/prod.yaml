@@ -1,0 +1,100 @@
+fullnameOverride: minio
+image:
+  repository: vcr.vngcloud.vn/109965-pacsai/minio
+  tag: 0.2.0
+
+podAnnotations:
+  reloader.stakater.com/auto: "true"
+
+# Node scheduling configuration
+nodeSelector:
+  type: tool
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: tool
+    effect: NoSchedule
+
+pvc:
+  - name: minio-data
+    storageClassName: retain-storage-class 
+    size: 50Gi
+
+volumeMounts:
+  - name: minio-data-volume
+    mountPath: /data
+
+volumes:
+  - name: minio-data-volume
+    persistentVolumeClaim:
+      claimName: minio-data
+env:
+  MINIO_ROOT_USER: "minio"
+  MINIO_ROOT_PASSWORD: "123@1234"
+  MINIO_ALIAS_URL: http://minio.tool.svc.cluster.local:9000
+
+service:
+  ports:
+    - port: 9000
+      name: api
+      protocol: TCP
+      targetPort: 9000
+    - port: 9001
+      name: console
+      protocol: TCP
+      targetPort: 9001
+
+# Resources configuration
+resources:
+  limits:
+    cpu: "1"
+    memory: "2Gi"
+  requests:
+    cpu: "250m"
+    memory: "500Mi"
+
+# Common labels
+commonLabels:
+  code: "service"
+  type: "tool"
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+  hosts:
+    - host: minio.bvdkphuxuyen.sotamed.ai
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: minio
+              port:
+                number: 9001
+    - host: minio-api.bvdkphuxuyen.sotamed.ai
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: minio
+              port:
+                number: 9000
+  tls:
+    - secretName: minio-tls-prod
+      hosts:
+        - minio.bvdkphuxuyen.sotamed.ai
+    - secretName: minio-api-tls-prod
+      hosts:
+        - minio-api.bvdkphuxuyen.sotamed.ai

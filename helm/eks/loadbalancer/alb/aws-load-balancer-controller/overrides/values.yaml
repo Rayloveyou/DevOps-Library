@@ -1,0 +1,39 @@
+# AWS Load Balancer Controller - Values Override
+clusterName: datnx-eks-staging             # <-- CHANGE: Your EKS cluster name
+region:  us-east-1                    # <-- CHANGE: Your AWS region
+vpcId: vpc-07338fb8a06ecd957         # <-- CHANGE: Your VPC ID
+
+# REQUIRED: Service Account with IRSA
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::115228050885:role/datnx-eks-staging-AWSLoadBalancerControllerRole
+
+replicaCount: 1                      # 2 for production HA
+
+# Metrics for monitoring
+metrics:
+  enabled: true
+
+# Security context
+# podSecurityContext:
+#   fsGroup: 65534
+
+# securityContext:
+#   runAsNonRoot: true
+#   runAsUser: 65534
+
+
+tolerations:
+  - key: application
+    operator: Exists
+    effect: NoSchedule
+   
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

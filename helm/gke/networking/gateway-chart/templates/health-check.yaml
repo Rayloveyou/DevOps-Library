@@ -1,0 +1,10 @@
+{{- range .Values.healthCheck }}
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+spec:
+  default: {{- toYaml .default | nindent 4 }}
+---
+{{- end }}

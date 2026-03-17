@@ -1,0 +1,95 @@
+# =============================================================================
+# Kafka KRaft Configuration (Bitnami Chart v32.4.3)
+# =============================================================================
+# Chart applies default listeners config that OVERRIDES extraEnvVars below.
+#
+# ACTUAL CONFIGURATION APPLIED:
+# - CLIENT listener: port 9092, SASL_PLAINTEXT (client connections)
+# - INTERNAL listener: port 9094, SASL_PLAINTEXT (inter-broker)
+# - CONTROLLER listener: port 9093, SASL_PLAINTEXT (controller)
+#
+# BACKEND CONNECTION:
+# KAFKA_URI=kafka://onedns:onedns-secret@kafka-broker-headless.utility.svc.cluster.local:9092?mechanism=scram-sha-512
+#
+# NOTE: extraEnvVars in controller/broker sections are kept for documentation
+# but are overridden by chart's default listeners configuration.
+# =============================================================================
+
+sasl:
+  controller:
+    users:
+      - controllerUser
+    passwords:
+      - controllerPass
+  interBroker:
+    users:
+      - brokerUser
+    passwords:
+      - brokerPass
+  client:
+    users:
+      - onedns
+    passwords:
+      - onedns-secret
+
+auth:
+  enabled: true
+  sasl:
+    interBrokerMechanism: scram-sha-512
+    controllerMechanism: scram-sha-512
+    clientMechanisms:
+      - scram-sha-512
+
+clusterId: "18pJjBjqjbWakZYwzNjT10"
+
+global:
+  defaultStorageClass: "ebs-gp3"
+
+controller:
+  replicaCount: 3
+  # Controllers don't expose CLIENT port, only CONTROLLER and INTERNAL
+  service:
+    ports:
+      - name: controller
+        port: 9093
+      - name: interbroker
+        port: 9094
+  # extraEnvVars below are overridden by chart's default listeners config
+  # Actual config: CONTROLLER:9093 and INTERNAL:9094, both SASL_PLAINTEXT
+  extraEnvVars:
+    - name: KAFKA_CFG_CONTROLLER_LISTENER_NAMES
+      value: CONTROLLER
+    - name: KAFKA_CFG_LISTENERS
+      value: CONTROLLER://:9093,INTERNAL://:9094
+    - name: KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP
+      value: CONTROLLER:SASL_PLAINTEXT,INTERNAL:SASL_PLAINTEXT
+    - name: KAFKA_CFG_SASL_ENABLED_MECHANISMS
+      value: SCRAM-SHA-512
+    - name: KAFKA_CFG_INTER_BROKER_LISTENER_NAME
+      value: INTERNAL
+
+broker:
+  replicaCount: 3
+  persistence:
+    storageClass: ebs-gp3
+  logPersistence:
+    enabled: true
+    storageClass: ebs-gp3
+  # Service ports MUST match listeners.client.containerPort and listeners.interbroker.containerPort
+  service:
+    ports:
+      - name: client
+        port: 9092
+      - name: interbroker
+        port: 9094
+  # extraEnvVars are overridden by chart's listeners config
+  # Use listeners.* config instead (defined at chart level, see default values.yaml)
+  # Actual config applied:
+  # - CLIENT listener: port 9092, SASL_PLAINTEXT (requires auth)
+  # - INTERNAL listener: port 9094, SASL_PLAINTEXT (inter-broker)
+  # Backend KAFKA_URI: kafka://onedns:onedns-secret@kafka-broker-headless.utility.svc.cluster.local:9092?mechanism=scram-sha-512
+
+provisioning:
+  enable: true
+  replicationFactor: 3
+  numPartitions: 6

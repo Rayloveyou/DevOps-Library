@@ -1,0 +1,105 @@
+# Loki Stack - EKS Override Values
+# Log aggregation: Loki (storage) + Promtail (collector)
+
+# Loki - Log storage
+loki:
+  enabled: true
+
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 400m
+      memory: 400Mi
+
+  # Persistence (EBS gp3)
+  persistence:
+    enabled: true
+    accessModes:
+      - ReadWriteOnce
+    size: 50Gi
+    storageClassName: gp3
+
+  # Loki config
+  config:
+    # Limits
+    limits_config:
+      retention_period: 168h  # 7 days
+      enforce_metric_name: false
+      reject_old_samples: true
+      reject_old_samples_max_age: 168h
+      max_entries_limit_per_query: 5000
+
+    # Schema
+    schema_config:
+      configs:
+        - from: 2020-10-24
+          store: boltdb-shipper
+          object_store: filesystem
+          schema: v11
+          index:
+            prefix: index_
+            period: 24h
+
+    # Server
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9095
+
+    # Storage
+    storage_config:
+      boltdb_shipper:
+        active_index_directory: /data/loki/boltdb-shipper-active
+        cache_location: /data/loki/boltdb-shipper-cache
+        cache_ttl: 24h
+        shared_store: filesystem
+      filesystem:
+        directory: /data/loki/chunks
+
+    # Compactor
+    compactor:
+      working_directory: /data/loki/boltdb-shipper-compactor
+      shared_store: filesystem
+      compaction_interval: 10m
+      retention_enabled: true
+      retention_delete_delay: 1h
+      retention_delete_worker_count: 150
+
+    # Table manager
+    table_manager:
+      retention_deletes_enabled: true
+      retention_period: 168h
+
+# Promtail - Log collector (DaemonSet on all nodes)
+promtail:
+  enabled: true
+
+  # Run on all nodes including tainted ones
+  tolerations:
+    - operator: Exists
+      effect: NoExecute
+    - operator: Exists
+      effect: NoSchedule
+
+  config:
+    logLevel: info
+    serverPort: 3101
+    clients:
+      - url: http://{{ .Release.Name }}:3100/loki/api/v1/push
+
+# Disable other components (use kube-prometheus-stack instead)
+fluent-bit:
+  enabled: false
+
+grafana:
+  enabled: false  # Use Grafana from kube-prometheus-stack
+
+prometheus:
+  enabled: false  # Use kube-prometheus-stack
+
+filebeat:
+  enabled: false
+
+logstash:
+  enabled: false

@@ -1,0 +1,58 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: onedns-staging-socket
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: onedns
+    app.kubernetes.io/env: staging
+    app.kubernetes.io/component: socket
+  annotations:
+    argocd-image-updater.argoproj.io/image-list: app=651706741325.dkr.ecr.ap-northeast-2.amazonaws.com/socket
+    argocd-image-updater.argoproj.io/app.helm.image-name: image.repository
+    argocd-image-updater.argoproj.io/app.helm.image-tag: image.tag
+    argocd-image-updater.argoproj.io/app.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/app.image.repository.allow-tags: 'regexp:^staging-[0-9a-f]{7}$'
+    argocd-image-updater.argoproj.io/app.image.repository.ignore-tags: regexp:.*latest$
+    argocd-image-updater.argoproj.io/git-repository: https://github.com/Onei-Soft/services
+    argocd-image-updater.argoproj.io/git-branch: main
+    argocd-image-updater.argoproj.io/auto-update: 'true'
+    argocd-image-updater.argoproj.io/write-back-method: git:secret:argocd/repo-private-git-services
+    argocd-image-updater.argoproj.io/write-back-target: 'helmvalues:/projects/onedns/staging/socket.yaml'
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/Onei-Soft/platform
+      targetRevision: main
+      path: application
+      helm:
+        valueFiles:
+          - $values/projects/onedns/staging/socket.yaml
+        parameters:
+          - name: fullnameOverride
+            value: onedns-staging-socket
+          - name: nameOverride
+            value: onedns-staging-socket
+          - name: info.project
+            value: onedns
+          - name: info.environment
+            value: staging
+          - name: info.service
+            value: socket
+    
+    - repoURL: https://github.com/Onei-Soft/services
+      targetRevision: main
+      ref: values
+  
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: onedns-staging
+  
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      - PruneLast=true

@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.rabbitmqScale_dev.secret.name }}
+  namespace: {{ .Values.rabbitmqScale_dev.namespace }}
+data:
+  host: YW1xcDovL2RlZmF1bHRfdXNlcl93NlJhMXNvaHJQUEdnUmlGZVJ6OjNBdzFxSFR3aGE1bmxYT0VOS1NqYnRUNm53c0xfV1ItQGRldi1ub3RleC1tZWV0aW5nLXJhYmJpdG1xLmRldi1ub3RleC1tZWV0aW5nLnN2Yzo1NjcyLw== # base64 encoded value of format amqp://guest:password@localhost:5672
+  vhostName: Lw==
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Values.rabbitmqScale_dev.triggerAuthentication.name }}
+  namespace: dev-notex-meeting
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: keda-rabbitmq-secret-dev
+      key: host
+    - parameter: vhostName
+      name: keda-rabbitmq-secret-dev
+      key: vhostName
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: {{ .Values.rabbitmqScale_dev.scaledJob.name }}
+  namespace: dev-notex-meeting
+spec:
+  jobTargetRef:
+    template:
+      spec:
+        containers:
+        - name: notex-meeting-dev
+          image: {{ .Values.rabbitmqScale_dev.scaledJob.image }}
+          imagePullPolicy: IfNotPresent
+          envFrom:
+          - secretRef:
+              name: notex-meeting
+          resources:
+          {{- toYaml .Values.rabbitmqScale_dev.scaledJob.resources | nindent 12 }}
+        restartPolicy: Never
+        nodeSelector:
+          instance_type: notex-meeting
+        # Add tolerations here
+        tolerations:
+        - key: "instance_type"
+          operator: "Equal"
+          value: "notex-meeting"
+          effect: "NoSchedule"
+  rollout:
+    strategy: gradual
+  pollingInterval: 10
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  maxReplicaCount: 40
+  scalingStrategy:
+    strategy: "accurate"  
+  triggers:
+  - type: rabbitmq
+    metadata:
+      protocol: amqp
+      queueName: bot_meeting_queue
+      mode: QueueLength
+      value: "1"
+    authenticationRef:
+      name: keda-trigger-auth-rabbitmq-conn-dev

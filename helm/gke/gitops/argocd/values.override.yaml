@@ -1,0 +1,56 @@
+# ArgoCD Custom Overrides
+# Reference: notex-devops/helm/argocd/values.override.yaml
+#
+# Usage:
+#   helm install argocd . -n argocd --create-namespace -f values.override.yaml
+
+# =============================================================================
+# Server Configuration
+# =============================================================================
+server:
+  # Node placement (optional - uncomment if needed)
+  # nodeSelector:
+  #   instance_type: common
+  # tolerations:
+  #   - key: "instance_type"
+  #     operator: "Equal"
+  #     value: "common"
+  #     effect: "NoSchedule"
+
+  # Ingress disabled - use HTTPRoute (Gateway API) instead
+  ingress:
+    enabled: false
+    # hostname: "argocd.example.com"  # Set your domain
+    # ingressClassName: nginx
+
+# =============================================================================
+# ArgoCD Configs
+# =============================================================================
+configs:
+  # Server params
+  params:
+    # Set true if behind TLS-terminating load balancer
+    server.insecure: true
+
+  # RBAC policies
+  rbac:
+    policy.csv: |
+      g, developer, role:readonly
+      p, role:readonly, exec, create, */*, allow
+    policy.default: role:readonly
+
+  # ConfigMap settings
+  cm:
+    # User accounts
+    accounts.developer: apiKey, login
+    accounts.developer.enabled: "true"
+    # Sync frequency (default 180s)
+    timeout.reconciliation: 60s
+    # Enable exec into pods from UI
+    exec.enabled: true
+
+# =============================================================================
+# Redis HA (for production)
+# =============================================================================
+redis-ha:
+  enabled: false  # Set true for production HA setup

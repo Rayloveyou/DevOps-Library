@@ -1,0 +1,141 @@
+name: Nx CI & Docker Build (Yarn)
+
+on:
+  push:
+    branches: [ deployment/development, deployment/staging, deployment/production ]
+  workflow_dispatch:
+    inputs:
+      build_all:
+        description: 'Build all apps (ignore affected detection)'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: Detect affected apps & build Docker images
+    runs-on: [ onedns-microservices ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore last build commit
+        uses: actions/download-artifact@v5
+        with:
+          name: ${{ github.ref_name }}/artifact
+          path: ${{ github.ref_name }}/artifact
+        continue-on-error: true
+
+      - name: Determine base commit
+        id: base
+        run: |
+          if [ -f ${{ github.ref_name }}/artifact/.last_build_commit ]; then
+            BASE=$(cat ${{ github.ref_name }}/artifact/.last_build_commit)
+            echo "Found last build commit: $BASE"
+          else
+            BASE=$(git rev-list --max-parents=0 HEAD)
+            echo "No previous build found. Using first commit: $BASE"
+          fi
+          echo "base=$BASE" >> $GITHUB_OUTPUT
+
+      - name: Set up Node.js (LTS Iron)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/iron'
+
+      - name: Install Yarn
+        run: npm install -g yarn
+
+      - name: Compute commit SHAs for docker tags
+        id: prepare
+        run: |
+          TARGET_BRANCH="${{ github.event.pull_request.base.ref || github.ref_name }}"
+          BRANCH="${TARGET_BRANCH#deployment/}"
+          CURRENT_SHA=$(git rev-parse --short=7 HEAD)
+          PREV_SHA=$(git rev-parse --short=7 HEAD~1 || echo "")
+          echo "Current SHA: $CURRENT_SHA"
+          echo "Previous SHA: $PREV_SHA"
+          echo "current=$CURRENT_SHA" >> $GITHUB_OUTPUT
+          echo "previous=$PREV_SHA" >> $GITHUB_OUTPUT
+          echo "branch=$BRANCH" >> $GITHUB_OUTPUT
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Get affected projects
+        id: affected
+        run: |
+          if [ "${{ inputs.build_all }}" == "true" ]; then
+            echo "🔄 Build all apps requested"
+            APPS=$(ls -d apps/*/ | xargs -I {} basename {} | paste -sd "," -)
+          else
+            AFFECTED=$(yarn --silent nx show projects --affected --base=${{ steps.base.outputs.base }} --head=HEAD --json)
+            echo "Affected JSON: $AFFECTED"
+
+            APPS=$(echo "$AFFECTED" | jq -r '.[]' | while read -r proj; do
+              if [ -f "apps/$proj/project.json" ]; then
+                echo "$proj"
+              fi
+            done)
+            APPS=$(echo "$APPS" | paste -sd "," -)
+          fi
+
+          echo "Apps to build: $APPS"
+          echo "apps=$APPS" >> $GITHUB_OUTPUT
+
+      - name: Stop workflow if no apps changed
+        if: ${{ steps.affected.outputs.apps == '' }}
+        run: |
+          echo "✅ No affected apps to build. Stopping workflow."
+          exit 0
+
+      - name: Build affected projects
+        run: |
+          echo "🚀 Building changed apps: ${{ steps.affected.outputs.apps }}"
+          yarn nx run-many -t prune --projects=${{ steps.affected.outputs.apps }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & Push Docker images
+        env:
+          REGISTRY: "${{ vars.ECR_REGISTRY }}"
+          CURR_SHA: ${{ steps.prepare.outputs.current }}
+          PREV_SHA: ${{ steps.prepare.outputs.previous }}
+          BRANCH: ${{ steps.prepare.outputs.branch }}
+        run: |
+          echo "Building Docker images with cache..."
+          PROJECTS="${{ steps.affected.outputs.apps }}"
+          PROJECTS="${PROJECTS//,/ }"
+          for APP in $PROJECTS; do
+            IMAGE_CURR="$REGISTRY/${APP}:$BRANCH-$CURR_SHA"
+            IMAGE_PREV="$REGISTRY/${APP}:$BRANCH-$PREV_SHA"
+
+            echo "🧱 Building $IMAGE_CURR"
+            echo "🔁 Using cache from $IMAGE_PREV (if exists)"
+
+            docker pull $IMAGE_PREV || echo "No previous cache image found."
+
+            docker buildx build \
+              -f apps/$APP/Dockerfile \
+              -t $IMAGE_CURR \
+              --cache-from=type=registry,ref=$IMAGE_PREV \
+              --cache-to=type=inline \
+              --push \
+              .
+
+            echo "✅ Pushed $IMAGE_CURR"
+          done
+
+      - name: Save last build commit
+        run: |
+          mkdir -p ${{ github.ref_name }}/artifact
+          git rev-parse HEAD > ${{ github.ref_name }}/artifact/.last_build_commit
+
+      - name: Upload artifact for next run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.ref_name }}/artifact
+          path: ${{ github.ref_name }}/artifact/.last_build_commit

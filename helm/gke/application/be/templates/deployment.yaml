@@ -1,0 +1,95 @@
+{{- /* Validate configuration before rendering */ -}}
+{{- include "be.validateReplicasConfig" $ }}
+{{- range .Values.backends }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .name }}
+  labels:
+    app: {{ .name }}
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: {{ default "25%" .maxUnavailable }}
+      maxSurge: {{ default "25%" .maxSurge }}
+  {{- if and .replicas (not .autoscaling) }}
+  # Replicas managed by ArgoCD sync
+  replicas: {{ .replicas }}
+  {{- end }}
+  # Replicas management patterns:
+  # 1. If 'replicas' set (and no 'autoscaling') -> ArgoCD manages replicas
+  # 2. If 'autoscaling' configured -> HPA manages replicas (replicas field omitted)
+  # 3. If neither 'replicas' nor 'autoscaling' -> External controller (KEDA, etc.) 
+  selector:
+    matchLabels:
+      app: {{ .name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .name }}
+    spec:
+      serviceAccountName: {{ $.Values.serviceAccount.name }}
+      containers:
+        - name: {{ .name }}
+          image: "{{ .image }}"
+          imagePullPolicy: Always
+
+          {{- if .healthcheck.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .healthcheck.path }}
+              port: {{ .servicePort }}
+            initialDelaySeconds: {{ default 30 .healthcheck.initialDelaySeconds }}
+            periodSeconds: {{ default 10 .healthcheck.periodSeconds }}
+            successThreshold: 1
+            failureThreshold: {{ default 3 .healthcheck.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .healthcheck.path }}
+              port: {{ .servicePort }}
+            initialDelaySeconds: {{ default 60 .healthcheck.livenessInitialDelaySeconds }}
+            periodSeconds: {{ default 10 .healthcheck.periodSeconds }}
+            successThreshold: 1
+            failureThreshold: {{ default 5 .healthcheck.livenessFailureThreshold }}
+          {{- end }}
+
+          command:
+          {{- with .command }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          envFrom:
+          - secretRef:
+              name: {{ $.Values.secretName }}
+          
+          {{- if .servicePort }}
+          ports:
+            - name: http
+              containerPort: {{ default 3333 .servicePort }}
+              # protocol: TCP
+          {{- end }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+      restartPolicy: Always
+      {{- if .nodeSelector }}
+      # Use service-specific nodeSelector
+      nodeSelector:
+        {{- toYaml .nodeSelector | nindent 8 }}
+      {{- else if $.Values.nodeSelector }}
+      # Use global nodeSelector
+      nodeSelector:
+        {{- toYaml $.Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .tolerations }}
+      # Use service-specific tolerations
+      tolerations:
+        {{- toYaml .tolerations | nindent 8 }}
+      {{- else if $.Values.tolerations }}
+      # Use global tolerations
+      tolerations:
+        {{- toYaml $.Values.tolerations | nindent 8 }}
+      {{- end }}
+---
+{{- end }}

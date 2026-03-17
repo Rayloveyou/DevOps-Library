@@ -1,0 +1,41 @@
+substitutions:
+  _DEVOPS_REPO : github.com/sota-labs/notex-devops.git
+
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    id: "Build docker image"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        echo "Building Docker image with commit hash: $SHORT_SHA"
+        docker build \
+          -t $LOCATION-docker.pkg.dev/$PROJECT_ID/chatwow/$REPO_NAME:latest \
+          -t $LOCATION-docker.pkg.dev/$PROJECT_ID/chatwow/$REPO_NAME:$SHORT_SHA .
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    id: "CD"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        token=$(gcloud secrets versions access latest --secret=chatwow-cd-token)
+        git clone https://GitOps:$token@$_DEVOPS_REPO manifest
+        cd manifest/helm/sota-agent/backend/$REPO_NAME/
+
+        git config --global user.email "cloudbuild@gmail.com"        
+        git config --global user.name "cloudbuild"
+
+        sed -i "s|tag:.*|tag: '$SHORT_SHA'|g" overrides/$BRANCH_NAME.yaml
+        git add overrides/$BRANCH_NAME.yaml
+        git commit --allow-empty -m "[CloudBuild] update tag $SHORT_SHA to deploy $REPO_NAME env $BRANCH_NAME"
+        git push origin main
+
+images:
+  - $LOCATION-docker.pkg.dev/$PROJECT_ID/chatwow/$REPO_NAME:latest
+  - $LOCATION-docker.pkg.dev/$PROJECT_ID/chatwow/$REPO_NAME:$SHORT_SHA
+
+
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  automapSubstitutions: true

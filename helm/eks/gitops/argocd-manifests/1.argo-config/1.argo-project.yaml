@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: infrastructure
+  namespace: argocd
+spec:
+  description: "Project for core infrastructure applications"
+  sourceRepos:
+    - "https://github.com/Onei-Soft/platform"
+
+  destinations:
+    - namespace: monitoring
+      server: https://kubernetes.default.svc
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+    - namespace: ingress-master
+      server: https://kubernetes.default.svc
+    - namespace: cert-manager
+      server: https://kubernetes.default.svc
+    - namespace: security
+      server: https://kubernetes.default.svc
+    - namespace: kube-system
+      server: https://kubernetes.default.svc
+    - namespace: runner
+      server: https://kubernetes.default.svc
+    - namespace: utility
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+
+  roles:
+    - name: admin
+      description: "Full access"
+      policies:
+        - "p, proj:infrastructure:admin, applications, *, */*, allow"
+      groups:
+        - "infrastructure-team"

@@ -1,0 +1,7 @@
+kong:
+  enabled: true
+  proxy:
+    type: ClusterIP
+    http:
+      enabled: true ## Enable HTTP trafic on Kong proxy
+      ## The HTTPRoute will be created in gateway/route.dashboard.yaml

@@ -1,0 +1,16 @@
+rabbitmqScale_dev:
+  namespace: dev-notex-meeting
+  secret:
+    name: keda-rabbitmq-secret-dev
+  triggerAuthentication:
+    name: keda-trigger-auth-rabbitmq-conn-dev
+  scaledJob:
+    name: rabbitmq-scaledjob-dev
+    image: us-central1-docker.pkg.dev/notex-445302/chatwow/dev-notex-meeting-core:4b7c7a3
+    resources:
+      requests:
+        cpu: "2048m"
+        memory: "1024Mi"
+      limits:
+        cpu: "2048m"
+        memory: "1024Mi"

@@ -1,0 +1,70 @@
+gateway:
+  name: notex-external-http
+  namespace: gateway
+  annotations:
+    networking.gke.io/certmap: notex-certmap
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      allowedRoutes:
+        namespaces:
+          from: All
+
+route:
+  - name: chatwow-apa
+    namespace: chatwow-services
+    hostnames:
+      - "apa.chatwow.co"
+    rules:
+      - backendRefs:
+          - name: chatwow-apa
+            port: 3000
+        matches:
+          - path:
+              type: PathPrefix
+              value: "/"
+
+healthCheck:
+  - name: lb-healthcheck-apa
+    namespace: chatwow-services
+    default:
+      checkIntervalSec: 10
+      timeoutSec: 5
+      healthyThreshold: 1
+      unhealthyThreshold: 3
+      logConfig:
+        enabled: true
+      config:
+        type: HTTP
+        httpHealthCheck:
+          port: 3000
+          portName: http
+          requestPath: /
+    targetRef:
+      group: ""
+      kind: Service
+      name: chatwow-apa
+
+backendPolicy:
+  - name: chatwow-ai-policy
+    namespace: chatwow-services
+    spec:
+      default:
+        timeoutSec: 300
+      targetRef:
+        group: ""
+        kind: Service
+        name: chatwow-ai
+        
+  - name: chatwow-be-policy
+    namespace: chatwow-services
+    spec:
+      default:
+        timeoutSec: 300
+      targetRef:
+        group: ""
+        kind: Service
+        name: chatwow-be
+      

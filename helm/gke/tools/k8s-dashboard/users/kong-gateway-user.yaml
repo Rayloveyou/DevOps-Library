@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kong-gateway-user
+  namespace: k8s-dashboard
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kong-gateway-user
+  namespace: k8s-dashboard
+  annotations:
+    kubernetes.io/service-account.name: "kong-gateway-user"
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: kong-gateway
+  name: kong-gateway-user-role
+rules:
+  - apiGroups: [""] # Core API group for basic resources like pods, services, etc.
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  - apiGroups: ["apps"] # For managing deployments, statefulsets, etc.
+    resources: ["*"]
+    verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kong-gateway-user-binding
+  namespace: kong-gateway
+subjects:
+  - kind: ServiceAccount
+    name: kong-gateway-user
+    namespace: k8s-dashboard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kong-gateway-user-role
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: namespace-lister
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kong-gateway-user-namespace-lister
+subjects:
+  - kind: ServiceAccount
+    name: kong-gateway-user
+    namespace: k8s-dashboard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: namespace-lister

@@ -1,0 +1,6 @@
+replicaCount: 1
+image:
+  repository: docker.io/qdrant/qdrant
+  pullPolicy: IfNotPresent
+  tag: "v1.14.1"
+apiKey: true

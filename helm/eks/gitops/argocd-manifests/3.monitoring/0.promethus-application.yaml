@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus
+  namespace: argocd
+  labels:
+    app.kubernetes.io/environment: common
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/tier: infrastructure
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/Onei-Soft/platform
+    targetRevision: main
+    path: charts/prometheus
+    helm:
+      releaseName: prometheus
+      valueFiles:
+        - values/prometheus.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

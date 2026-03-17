@@ -1,0 +1,87 @@
+fullnameOverride: prod-neo4j
+disableLookups: true
+
+neo4j:
+  name: "prod-neo4j"
+  edition: "enterprise"
+  acceptLicenseAgreement: "yes"
+
+  # Set password directly (not recommended for production, use passwordFromSecret instead)
+  password: "neo4j@adminsotatek"
+
+  resources:
+    cpu: "500m"
+    memory: "2Gi"
+
+# Volume configuration
+volumes:
+  data:
+    mode: "dynamic"
+    dynamic:
+      # premium-rwo = SSD disks (recommended for production)
+      # standard-rwo = balanced SSD-backed disks (default)
+      # standard = HDD disks
+      storageClassName: "premium-rwo"
+      accessModes:
+        - ReadWriteOnce
+      requests:
+        storage: 10Gi
+
+  logs:
+    mode: "share"
+    share:
+      name: "data"
+
+  backups:
+    mode: "share"
+    share:
+      name: "data"
+
+# Services
+services:
+  neo4j:
+    enabled: true
+    type: ClusterIP
+    ports:
+      http:
+        enabled: true
+        port: 7474
+      bolt:
+        enabled: true
+        port: 7687
+
+# Pod spec configuration for node scheduling
+podSpec:
+  nodeSelector:
+    instance_type: application
+
+  tolerations:
+  - key: "instance_type"
+    operator: "Equal"
+    value: "application"
+    effect: "NoSchedule"
+
+# Pod annotations for Stakater Reloader
+podAnnotations:
+  reloader.stakater.com/auto: "true"
+
+# HTTPRoute configuration
+httpRoute:
+  gateway:
+    name: notex-external-http
+    namespace: gateway
+
+  # Neo4j Browser UI route
+  ui:
+    enabled: true
+    hostname: "neo4j-ui.sotaagents.ai"
+    port: 7474
+    path: "/"
+
+  # Neo4j Bolt protocol route
+  bolt:
+    enabled: true
+    hostname: "neo4j-bolt.sotaagents.ai"
+    port: 7687
+    path: "/"
+

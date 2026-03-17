@@ -1,0 +1,14 @@
+# ArgoCD Apps Chart
+# Manages ArgoCD Application CRDs declaratively
+# Learn more: ../../../docs/argocd-learning-notes.md
+
+apiVersion: v2
+name: argocd-apps
+description: Declarative ArgoCD Application definitions
+type: application
+version: 1.0.0
+
+keywords:
+  - argocd
+  - applications
+  - gitops

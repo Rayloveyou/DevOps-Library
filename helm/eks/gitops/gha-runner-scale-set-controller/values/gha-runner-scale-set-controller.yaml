@@ -1,0 +1,20 @@
+metrics:
+  controllerManagerAddr: ":8080"
+  listenerAddr: ":8080"
+  listenerEndpoint: "/metrics"
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/path: "/metrics"
+  prometheus.io/port: "8080"
+
+nodeSelector:
+  node.kubernetes.io/environment: "common"
+  node.kubernetes.io/business: "runner"
+  node.kubernetes.io/lifecycle: "ondemand"
+
+tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "gha-runner"
+    effect: "NoSchedule"

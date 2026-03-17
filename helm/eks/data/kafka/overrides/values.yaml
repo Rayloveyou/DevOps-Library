@@ -1,0 +1,93 @@
+# Kafka - EKS Override Values
+# Bitnami Kafka Chart (KRaft mode - no Zookeeper)
+
+# Cluster mode
+kraft:
+  enabled: true
+
+# Controller settings (KRaft mode)
+controller:
+  replicaCount: 3
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: "gp3"
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+# Broker settings
+broker:
+  replicaCount: 3
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClass: "gp3"
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+# Combined mode (controller + broker in same node) - for smaller clusters
+# controller:
+#   replicaCount: 0
+# broker:
+#   replicaCount: 0
+# combinedMode:
+#   enabled: true
+#   replicaCount: 3
+
+# Listeners
+listeners:
+  client:
+    protocol: PLAINTEXT
+  controller:
+    protocol: PLAINTEXT
+  interbroker:
+    protocol: PLAINTEXT
+
+# SASL Authentication (enable for production)
+sasl:
+  client:
+    users:
+      - admin
+    passwords: "your-kafka-password"  # Change this!
+
+# Metrics for Prometheus
+metrics:
+  kafka:
+    enabled: true
+  jmx:
+    enabled: true
+  serviceMonitor:
+    enabled: false  # Enable if using Prometheus Operator
+
+# Log retention
+logRetentionHours: 168  # 7 days
+logRetentionBytes: _10737418240  # 10GB per partition
+
+# Provisioning (auto-create topics)
+provisioning:
+  enabled: false
+  # topics:
+  #   - name: my-topic
+  #     partitions: 3
+  #     replicationFactor: 2
+
+# External access (if needed)
+externalAccess:
+  enabled: false
+  # service:
+  #   type: LoadBalancer
+  #   annotations:
+  #     service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+  #     service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"

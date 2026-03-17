@@ -1,0 +1,38 @@
+# External Secrets Operator - EKS Override Values
+# Syncs secrets from AWS Secrets Manager/Vault to K8s Secrets
+global:
+  nodeSelector: {}
+  tolerations: 
+    - key: "dedicated"
+      operator: "Equal"
+      value: "platform"
+      effect: "NoSchedule"
+# Install CRDs
+installCRDs: true
+
+# Webhook
+webhook:
+  port: 9443
+
+# Cert Controller
+certController:
+  create: true
+
+# Service Account with IRSA for AWS Secrets Manager access
+serviceAccount:
+  create: true
+  name: external-secrets
+  annotations:
+    eks.amazonaws.com/role-arn: "arn:aws:iam::115228050885:role/datnx-eks-staging-ESORole"
+
+# Resources
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+
+

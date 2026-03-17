@@ -1,0 +1,51 @@
+{{- if .Values.httpRoute.ui.enabled }}
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: {{ .Values.neo4j.name }}-ui
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.neo4j.name }}
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: {{ .Values.httpRoute.gateway.name }}
+    namespace: {{ .Values.httpRoute.gateway.namespace }}
+  hostnames:
+  - {{ .Values.httpRoute.ui.hostname | quote }}
+  rules:
+  - backendRefs:
+    - kind: Service
+      name: {{ printf "%s-lb-neo4j" .Values.neo4j.name }}
+      port: {{ .Values.httpRoute.ui.port | default 7474 }}
+    matches:
+    - path:
+        type: PathPrefix
+        value: {{ .Values.httpRoute.ui.path | default "/" | quote }}
+{{- end }}
+---
+{{- if .Values.httpRoute.bolt.enabled }}
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: {{ .Values.neo4j.name }}-bolt
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.neo4j.name }}
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: {{ .Values.httpRoute.gateway.name }}
+    namespace: {{ .Values.httpRoute.gateway.namespace }}
+  hostnames:
+  - {{ .Values.httpRoute.bolt.hostname | quote }}
+  rules:
+  - backendRefs:
+    - kind: Service
+      name: {{ printf "%s-lb-neo4j" .Values.neo4j.name }}
+      port: {{ .Values.httpRoute.bolt.port | default 7687 }}
+    matches:
+    - path:
+        type: PathPrefix
+        value: {{ .Values.httpRoute.bolt.path | default "/" | quote }}
+{{- end }}

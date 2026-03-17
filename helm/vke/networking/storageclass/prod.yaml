@@ -1,0 +1,9 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: retain-storage-class
+provisioner: bs.csi.vngcloud.vn
+reclaimPolicy: Retain
+parameters:
+  type: vtype-e782e5a7-0569-11f0-a0a4-ec2a72332f83
+allowVolumeExpansion: true

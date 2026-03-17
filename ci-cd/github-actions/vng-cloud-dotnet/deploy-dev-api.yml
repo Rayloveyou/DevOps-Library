@@ -1,0 +1,149 @@
+name: Build & Deploy RIS API
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ dev ]
+    paths:
+      - 'src/**'
+      - '!src/Pdf.Service/**'
+      - '!src/RIS/RIS.DicomService/'
+      - 'Directory.**.props'
+      - '.github/workflows/deploy-dev-api.yml'
+      - '.github/workflows/postgres-start.yml'
+      - '.github/workflows/create-network-gateway.yml'
+
+concurrency:
+  group: deploy-dev-dotnet-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RIS_LOG_VOLUME_NAME: ris_logs
+
+jobs:
+  database:
+    uses: ./.github/workflows/postgres-start.yml
+
+  logs:
+    runs-on: self-hosted
+    steps:
+      - name: Ensure Docker available
+        run: |
+          echo "Ensuring volume ${RIS_LOG_VOLUME_NAME} exists..."
+          docker volume create ${RIS_LOG_VOLUME_NAME} || true
+
+  build:
+    runs-on: self-hosted
+    permissions:
+      contents: read
+
+    env:
+      IMAGE_NAME: ris-api
+      DOCKERFILE_PATH: src/RIS/RIS.API/Dockerfile
+      PROJECT_PATH: src/RIS/RIS.API/RIS.API.csproj
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Restore solution
+        run: dotnet restore $PROJECT_PATH
+
+      - name: Build
+        run: dotnet build $PROJECT_PATH --configuration Release /m /p:BuildInParallel=true /p:Platform="Any CPU" --no-restore
+
+      - name: Build image
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${IMAGE_NAME}:${GITHUB_SHA}"
+          echo "Building ${TAG} from ${DOCKERFILE_PATH}"
+          docker build -t "${TAG}" -f "${DOCKERFILE_PATH}" .
+          docker tag "${TAG}" "${IMAGE_NAME}:latest"
+
+  cleanup-and-deploy:
+    needs: [ database, logs, build ]
+    runs-on: self-hosted
+    
+    env:
+      IMAGE_NAME: ris-api
+      CONTAINER_NAME: ris_api
+      CONTAINER_PORT: 8080
+      HOST_PORT: 7001
+      TIME_ZONE: Asia/Ho_Chi_Minh
+
+    steps:
+      - name: Stop & remove previous container
+        shell: bash
+        run: |
+          set -euo pipefail
+          if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}\$"; then
+            echo "Stopping existing container ${CONTAINER_NAME}..."
+            docker stop "${CONTAINER_NAME}" || true
+            echo "Removing existing container ${CONTAINER_NAME}..."
+            docker rm "${CONTAINER_NAME}" || true
+          fi
+
+      - name: Run container
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${IMAGE_NAME}:${GITHUB_SHA}"
+
+          echo "Running container ${CONTAINER_NAME} from ${TAG}"
+          docker run -d --restart unless-stopped \
+            --name "${CONTAINER_NAME}" \
+            --network pdf_service_net \
+            --network e_sign_service_net \
+            --network ris_db_net \
+            --network minio_net \
+            --network loki_net \
+            --network tempo_net \
+            --network ris_cache_net \
+            --network rabbitmq_net \
+            --network mockoon_net \
+            -e KeyCloak__ClientSecret="${{ secrets.KEYCLOAK_RIS_API_CLIENT }}" \
+            -e TZ=${TIME_ZONE} \
+            -v /usr/share/zoneinfo/${TIME_ZONE}:/etc/localtime:ro \
+            -v ${RIS_LOG_VOLUME_NAME}:/app/Logs \
+            -p ${HOST_PORT}:${CONTAINER_PORT} \
+            "${TAG}"
+
+          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}\t{{.Status}}'
+
+      - name: Health check API
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAX_RETRIES=10
+          DELAY=5
+          HEALTH_URL_HOST=http://localhost:${{ env.HOST_PORT }}/healthz
+
+          echo "🔍 Health check at $HEALTH_URL_HOST"
+          for attempt in $(seq 1 "${MAX_RETRIES}"); do
+            echo "• Attempt ${attempt}/${MAX_RETRIES}…"
+            STATUS=$(curl -s -o /dev/null -w '%{http_code}' "$HEALTH_URL_HOST" || echo 000)
+            if [ "${STATUS}" = "200" ]; then
+              echo "✅ Healthy (HTTP 200)"
+              exit 0
+            fi
+            echo "⏳ Not ready (status: ${STATUS}). Retry in ${DELAY}s…"
+            sleep "${DELAY}"
+          done
+          echo "❌ Failed after $((MAX_RETRIES * DELAY))s. Recent logs:"
+          docker logs --tail=200 "${CONTAINER_NAME}" || true
+          exit 1
+
+      - name: On failure notice
+        if: failure()
+        run: echo "Build failed — skipping next stages"
+
+  migration:
+    needs: cleanup-and-deploy
+    uses: ./.github/workflows/migrate-clinic.yml
+    with:
+      schema: public
+    

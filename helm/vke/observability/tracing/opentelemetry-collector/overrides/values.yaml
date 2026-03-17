@@ -1,0 +1,71 @@
+# OpenTelemetry Collector - deployment mode for VKE platform namespace
+# Receives OTLP traces and exports to Tempo
+
+mode: "deployment"
+
+tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "platform"
+    effect: "NoSchedule"
+
+config:
+  exporters:
+    debug: {}
+    otlp:
+      endpoint: tempo-distributor:4317
+      tls:
+        insecure: true
+
+  processors:
+    batch: {}
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          include_metadata: true
+          endpoint: 0.0.0.0:4318
+          cors:
+            allowed_origins:
+              - "http://*"
+              - "https://*"
+            allowed_headers:
+              - "*"
+    prometheus:
+      config:
+        scrape_configs:
+          - job_name: opentelemetry-collector
+            scrape_interval: 10s
+            static_configs:
+              - targets:
+                  - ${env:MY_POD_IP}:8888
+
+  service:
+    telemetry:
+      logs:
+        level: "debug"
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8889
+    pipelines:
+      traces:
+        exporters:
+          - otlp
+          - debug
+        processors:
+          - batch
+        receivers:
+          - otlp
+
+image:
+  repository: "otel/opentelemetry-collector"
+  pullPolicy: IfNotPresent
+  tag: "0.109.0"
+  digest: ""

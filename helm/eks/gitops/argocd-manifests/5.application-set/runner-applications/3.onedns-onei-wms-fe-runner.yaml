@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: onedns-onei-wms-fe-runner
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: onedns-onei-wms-fe-runner
+    app.kubernetes.io/component: runner
+spec:
+  project: default
+  sources:
+  - repoURL: https://github.com/Onei-Soft/platform
+    targetRevision: main
+    path: charts/gha-runner-scale-set
+    helm:
+      valueFiles:
+        - 'values/gha-runner-scale-set.yaml'
+        - $values/projects/onedns/runners/onei-wms-fe.yaml
+      parameters:
+        - name: runnerScaleSetName
+          value: onedns-onei-wms-fe
+        - name: nameOverride
+          value: onedns-onei-wms-fe
+  - repoURL: https://github.com/Onei-Soft/services
+    targetRevision: main
+    ref: values
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: runner
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

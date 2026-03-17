@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: prod-notex-rabbitmq-v2
+  namespace: monitoring
+  labels:
+    release: monitoring   # must match Prometheus selector
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prod-notex-rabbitmq-v2
+  namespaceSelector:
+    matchNames:
+      - rabbitmq
+  endpoints:
+    - port: prometheus
+      path: /metrics
+      interval: 30s
+      scheme: http

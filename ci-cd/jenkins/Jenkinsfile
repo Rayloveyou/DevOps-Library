@@ -1,0 +1,209 @@
+/*
+ * Backend CI/CD (manual on agent): Jenkins -> EC2 agent
+ * Flow: checkout (on agent) -> docker build (on agent) -> compose up app (on agent) -> notify GChat
+ *
+ * Yêu cầu trên EC2 agent:
+ *  - Docker + Docker Compose plugin
+ *  - Java (cho Jenkins agent)
+ *  - /home/ubuntu/compose/docker-compose.app.yml (có container_name: core-be)
+ *  - /home/ubuntu/Dockerfile (Dockerfile ngoài repo)
+ *
+ * Credentials trên controller:
+ *  - github-ssh-credential     (pull repo)
+ *  - gchat-webhook-url         (Secret text: Google Chat Incoming Webhook URL)
+ */
+
+pipeline {
+  agent { label 'dev-ec2' }
+
+  parameters {
+    string(name: 'APP_BRANCH', defaultValue: 'main', description: 'Git branch to deploy')
+  }
+
+  options {
+    ansiColor('xterm')
+    timestamps()
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+  }
+
+  environment {
+    // Git
+    GIT_URL   = 'git@github.com:Vauld/core-be.git'
+    GIT_CREDS = 'github-ssh-credential'
+
+    // Paths trên EC2 agent
+    COMPOSE_DIR   = '/home/ubuntu/compose'     // chứa docker-compose.app.yml
+    DOCKERFILE    = '/home/ubuntu/Dockerfile'  // Dockerfile ngoài repo
+
+    // App
+    IMAGE_NAME     = 'core-be'
+    CONTAINER_NAME = 'core-be'                 // khớp container_name trong compose
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout([$class: 'GitSCM',
+          branches: [[name: "*/${params.APP_BRANCH}"]],
+          userRemoteConfigs: [[url: "${GIT_URL}", credentialsId: "${GIT_CREDS}"]]
+        ])
+        sh 'git log -1 --oneline'
+      }
+    }
+
+    stage('Prepare') {
+      steps {
+        script {
+          env.SHORT_SHA = sh(returnStdout: true, script: "git rev-parse --short=8 HEAD").trim()
+        }
+        sh '''
+          set -e
+          sudo docker version
+          sudo docker compose version
+          test -f "${DOCKERFILE}" || { echo "Dockerfile not found at ${DOCKERFILE}"; exit 1; }
+          test -f "${COMPOSE_DIR}/docker-compose.app.yml" || { echo "Missing docker-compose.app.yml in ${COMPOSE_DIR}"; exit 1; }
+        '''
+      }
+    }
+
+    stage('Build image (local)') {
+      steps {
+        sh '''
+          set -e
+          echo "${IMAGE_NAME}:${SHORT_SHA}" > .release
+          # Build sử dụng Dockerfile ngoài repo, context là workspace hiện tại
+          sudo docker build -t ${IMAGE_NAME}:${SHORT_SHA} -f ${DOCKERFILE} .
+          sudo docker images | head -n 10
+        '''
+      }
+    }
+
+    stage('Deploy app (compose)') {
+      steps {
+        sh '''
+          set -e
+          cd ${COMPOSE_DIR}
+
+          # 1) Ghi APP_IMAGE vào .env để compose đọc
+          echo "APP_IMAGE=${IMAGE_NAME}:${SHORT_SHA}" | sudo tee .env >/dev/null
+
+          # 2) Xoá container cũ (giữ container_name cố định)
+          sudo docker rm -f ${CONTAINER_NAME} 2>/dev/null || true
+
+          # 3) Triển khai phiên bản mới
+          sudo docker compose -f docker-compose.app.yml up -d --remove-orphans --force-recreate
+          sudo docker compose ps
+        '''
+      }
+    }
+
+    stage('Cleanup (safe)') {
+      steps {
+        // Xoá toàn bộ image không còn được container nào dùng
+        sh 'sudo docker image prune -a -f || true'
+      }
+    }
+  }
+
+  post {
+    always {
+      echo "🧹 Cleaning workspace on agent"
+      cleanWs()
+
+      // Lấy status một lần để dùng trong shell
+      script { env.BUILD_STATUS = currentBuild.currentResult ?: 'SUCCESS' }
+
+      withCredentials([string(credentialsId: 'google-chat-webhook', variable: 'GCHAT_WEBHOOK_URL')]) {
+        sh '''
+          set -e
+          STATUS="${BUILD_STATUS}"
+          
+          # Xác định icon và màu sắc theo status
+          if [ "$STATUS" = "SUCCESS" ]; then
+            ICON="✅"
+            MSG_HEADER="Deploy Success"
+            COLOR="#0f9d58"
+          else
+            ICON="❌" 
+            MSG_HEADER="Deploy Failed"
+            COLOR="#ea4335"
+          fi
+
+          # Override BUILD_URL với domain đúng
+          JENKINS_DOMAIN="https://build.vauld.com"
+          CORRECT_BUILD_URL="${JENKINS_DOMAIN}/job/${JOB_NAME}/${BUILD_NUMBER}"
+
+          # Tạo message JSON với format đẹp cho Google Chat
+          cat > gchat.json << EOF
+{
+  "cards": [{
+    "header": {
+      "title": "$ICON $MSG_HEADER",
+      "subtitle": "Core Backend Deployment"
+    },
+    "sections": [{
+      "widgets": [
+        {
+          "keyValue": {
+            "topLabel": "Job",
+            "content": "${JOB_NAME} #${BUILD_NUMBER}",
+            "contentMultiline": false
+          }
+        },
+        {
+          "keyValue": {
+            "topLabel": "Branch",
+            "content": "${APP_BRANCH}",
+            "contentMultiline": false
+          }
+        },
+        {
+          "keyValue": {
+            "topLabel": "Image",
+            "content": "${IMAGE_NAME}:${SHORT_SHA}",
+            "contentMultiline": false
+          }
+        },
+        {
+          "keyValue": {
+            "topLabel": "Agent",
+            "content": "${NODE_NAME}",
+            "contentMultiline": false
+          }
+        },
+        {
+          "buttons": [
+            {
+              "textButton": {
+                "text": "View Build Logs",
+                                 "onClick": {
+                   "openLink": {
+                     "url": "${CORRECT_BUILD_URL}/console"
+                   }
+                 }
+              }
+            }
+          ]
+        }
+      ]
+    }]
+  }]
+}
+EOF
+
+          # Gửi message tới Google Chat
+          curl -sS -X POST \
+               -H "Content-Type: application/json; charset=UTF-8" \
+               -d @gchat.json \
+               "$GCHAT_WEBHOOK_URL" || echo "Failed to send notification to Google Chat"
+        '''
+      }
+    }
+    success {
+      echo "✅ Deployed ${IMAGE_NAME}:${SHORT_SHA} (branch ${params.APP_BRANCH}) on agent dev-ec2"
+    }
+    failure {
+      echo "❌ Deploy failed — check stage logs"
+    }
+  }
+}

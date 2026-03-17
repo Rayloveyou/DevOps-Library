@@ -1,0 +1,34 @@
+# Redis overrides for STG cluster
+# Architecture: standalone | Namespace: application | Resources: reduced
+
+architecture: standalone
+
+auth:
+  enabled: true
+  existingSecret: ""
+  # Password will be auto-generated and stored in secret "redis"
+  # Retrieve with: kubectl get secret redis -n application -o jsonpath="{.data.redis-password}" | base64 -d
+
+master:
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: app
+      effect: NoSchedule
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  persistence:
+    enabled: true
+    storageClass: "retain-storage-class"
+    size: 2Gi
+
+replica:
+  replicaCount: 0
+
+metrics:
+  enabled: false

@@ -1,0 +1,43 @@
+{{- if .Values.kedaScaling }}
+{{- if .Values.kedaScaling.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Values.kedaScaling.name | default "celery-worker-scaledobject" }}
+spec:
+  scaleTargetRef:
+    kind: Deployment
+    name: {{ .Values.kedaScaling.targetDeployment }}
+  pollingInterval: {{ .Values.kedaScaling.pollingInterval | default 10 }}
+  cooldownPeriod: {{ .Values.kedaScaling.cooldownPeriod | default 900 }}
+  minReplicaCount: {{ .Values.kedaScaling.minReplicaCount | default 1 }}
+  maxReplicaCount: {{ .Values.kedaScaling.maxReplicaCount | default 10 }}
+  triggers:
+    - type: rabbitmq
+      metadata:
+        queueName: {{ .Values.kedaScaling.rabbitmq.queueName | default "default" }}
+        mode: {{ .Values.kedaScaling.rabbitmq.mode | default "QueueLength" }}
+        value: {{ .Values.kedaScaling.rabbitmq.value | default "2" | quote }}
+      authenticationRef:
+        name: {{ .Values.kedaScaling.triggerAuthName | default "rabbitmq-trigger-auth" }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Values.kedaScaling.triggerAuthName | default "rabbitmq-trigger-auth" }}
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: {{ .Values.kedaScaling.secretName | default "rabbitmq-scaledobject-secret" }}
+      key: {{ .Values.kedaScaling.secretKey | default "RABBITMQ_URI" }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.kedaScaling.secretName | default "rabbitmq-scaledobject-secret" }}
+type: Opaque
+data:
+  {{ .Values.kedaScaling.secretKey | default "RABBITMQ_URI" }}: {{ .Values.kedaScaling.rabbitmqUri | quote }}
+{{- end }}
+{{- end }}

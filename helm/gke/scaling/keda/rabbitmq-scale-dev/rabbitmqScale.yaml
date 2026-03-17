@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: keda-rabbitmq-secret-dev
+  namespace: dev-notex-meeting
+data:
+  host: YW1xcDovL2RlZmF1bHRfdXNlcl93NlJhMXNvaHJQUEdnUmlGZVJ6OjNBdzFxSFR3aGE1bmxYT0VOS1NqYnRUNm53c0xfV1ItQGRldi1ub3RleC1tZWV0aW5nLXJhYmJpdG1xLmRldi1ub3RleC1tZWV0aW5nLnN2Yzo1NjcyLw== # base64 encoded value of format amqp://guest:password@localhost:5672
+  vhostName: Lw==
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: keda-trigger-auth-rabbitmq-conn-dev
+  namespace: dev-notex-meeting
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: keda-rabbitmq-secret-dev
+      key: host
+    - parameter: vhostName
+      name: keda-rabbitmq-secret-dev
+      key: vhostName
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: rabbitmq-scaledjob-dev
+  namespace: dev-notex-meeting
+spec:
+  jobTargetRef:
+    template:
+      spec:
+        containers:
+        - name: notex-meeting-dev
+          image: us-central1-docker.pkg.dev/notex-445302/chatwow/dev-notex-meeting-core:34c89a9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+          - secretRef:
+              name: notex-meeting
+        restartPolicy: Never
+  pollingInterval: 10
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+  maxReplicaCount: 40
+  scalingStrategy:
+    strategy: "accurate"  
+  triggers:
+  - type: rabbitmq
+    metadata:
+      protocol: amqp
+      queueName: bot_meeting_queue
+      mode: QueueLength
+      value: "1"
+    authenticationRef:
+      name: keda-trigger-auth-rabbitmq-conn-dev

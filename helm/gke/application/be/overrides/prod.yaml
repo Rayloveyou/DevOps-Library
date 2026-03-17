@@ -1,0 +1,187 @@
+backends:
+  - name: chartx-api
+    image: us-central1-docker.pkg.dev/notex-445302/notex-mini/be:api-0a2b2e9
+    healthcheck:
+      enabled: true
+      path: /v1/health
+      initialDelaySeconds: 30
+      livenessInitialDelaySeconds: 60
+      periodSeconds: 10
+      failureThreshold: 3
+      livenessFailureThreshold: 5
+    # replicas managed by HPA - see autoscaling.minReplicas below
+    command: []
+    maxUnavailable: "25%"  # Allow 50% of pods to be unavailable
+    maxSurge: "25%"        # Allow 50% extra pods to be created during updates
+    servicePort: "3333"
+    nodeSelector:
+      instance_type: notex-mini
+    volumes:
+      enabled: false
+    tolerations:
+    - key: "instance_type"
+      operator: "Equal"
+      value: "notex-mini"
+      effect: "NoSchedule"
+    affinity: {}
+    resources:
+      requests:
+        cpu: "500m"        
+        memory: "512Mi"    
+      limits:
+        cpu: "2000m"       
+        memory: "2Gi"
+    autoscaling:
+      minReplicas: 10
+      maxReplicas: 30
+      targetCPUUtilizationPercentage: 70
+      targetMemoryUtilizationPercentage: 80
+
+  - name: chartx-celery
+    image: us-central1-docker.pkg.dev/notex-445302/notex-mini/be:celery-0a2b2e9
+    healthcheck:
+      enabled: false
+    command: []
+    nodeSelector:
+      instance_type: notex-mini
+    resources:
+      requests:
+        cpu: 200m
+        memory: 450Mi
+      limits:
+        cpu: 1000m
+        memory: 1500Mi
+    volumes:
+      enabled: false
+    tolerations:
+    - key: "instance_type"
+      operator: "Equal"
+      value: "notex-mini"
+      effect: "NoSchedule"
+    # autoscaling:
+    #   minReplicas: 15
+    #   maxReplicas: 30
+    #   targetCPUUtilizationPercentage: 70
+    #   targetMemoryUtilizationPercentage: 70
+
+  - name: chartx-flower
+    image: us-central1-docker.pkg.dev/notex-445302/prod-notex-all/prod-notex-be:flower-49aa9fa
+    replicas: 1
+    healthcheck:
+      enabled: true
+      path: /flower/
+      initialDelaySeconds: 15
+      livenessInitialDelaySeconds: 30
+      periodSeconds: 10
+      failureThreshold: 3
+      livenessFailureThreshold: 5
+    servicePort: "5555"
+    command: []
+    nodeSelector:
+      instance_type: notex-mini
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "256Mi"
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+    volumes:
+      enabled: true
+      storageClassName: standard-rwo
+    tolerations:
+    - key: "instance_type"
+      operator: "Equal"
+      value: "notex-mini"
+      effect: "NoSchedule"
+
+HTTPRoutes:
+  - name: chartx-api-route
+    enabled: true
+    parentRefs:
+      - kind: Gateway
+        name: cloudflare-external-http
+        namespace: gateway
+    hostnames:
+      - api.chartx.jp
+    backendName: chartx-api
+    backendPort: 3333
+  - name: chartx-flower-route
+    enabled: true
+    parentRefs:
+      - kind: Gateway
+        name: cloudflare-external-http
+        namespace: gateway
+    hostnames:
+      - flower.chartx.jp
+    backendName: chartx-flower
+    backendPort: 5555
+
+HealthCheckPolicies:
+  - name: lb-healthcheck-chartx-api
+    enabled: true
+    config:
+      checkIntervalSec: 10
+      timeoutSec: 5
+      healthyThreshold: 1
+      unhealthyThreshold: 3
+      logEnabled: true
+      type: HTTP
+      port: 3333
+      requestPath: /v1/health
+    targetRef:
+      group: ""
+      kind: Service
+      name: chartx-api
+  - name: lb-healthcheck-chartx-flower
+    enabled: true
+    config:
+      checkIntervalSec: 10
+      timeoutSec: 5
+      healthyThreshold: 1
+      unhealthyThreshold: 3
+      logEnabled: true
+      type: HTTP
+      port: 5555
+      requestPath: /flower/
+    targetRef:
+      group: ""
+      kind: Service
+      name: chartx-flower
+      
+secretName: &secretName prod-chartx-api
+
+externalSecrets:
+  - name: *secretName
+    secretName: *secretName
+    clusterSecretStoreName: notex-cluster-store
+    secretManagerName: *secretName
+    refreshInterval: 1m
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: "notex-backend-ksa"
+
+# KEDA ScaledObject for Celery workers
+kedaScaling:
+  enabled: true
+  name: celery-worker-scaledobject
+  targetDeployment: chartx-celery
+  pollingInterval: 10
+  cooldownPeriod: 900
+  minReplicaCount: 15
+  maxReplicaCount: 40
+  triggerAuthName: rabbitmq-trigger-auth
+  secretName: rabbitmq-scaledobject-secret
+  secretKey: RABBITMQ_URI
+  rabbitmqUri: "YW1xcDovL2RlZmF1bHRfdXNlcl94dFEzVThDRWVQUjFRQ2hMaUpPOjR6Slp1OEFVdm85WXVIaTd5ZlUxSFlRQkZzaWJEalhjQHByb2Qtbm90ZXgtbWluaS1yYWJiaXRtcS5wcm9kLW5vdGV4LW1pbmkuc3ZjOjU2NzIvCg=="
+  rabbitmq:
+    queueName: default
+    mode: QueueLength
+    value: "2"
+

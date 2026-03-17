@@ -1,0 +1,70 @@
+# ArgoCD AppProject CRD Generator
+# Iterates over .Values.projects and creates AppProject resources
+
+{{- range $projectName, $projectData := .Values.projects }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ $projectName }}
+  namespace: {{ $projectData.namespace | default "argocd" }}
+  {{- with $projectData.additionalLabels }}
+  labels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $projectData.additionalAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $projectData.finalizers }}
+  finalizers:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  # Project description
+  {{- with $projectData.description }}
+  description: {{ . }}
+  {{- end }}
+
+  # Allowed source repositories
+  {{- with $projectData.sourceRepos }}
+  sourceRepos:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Allowed destination clusters/namespaces
+  {{- with $projectData.destinations }}
+  destinations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Cluster-wide resources allowed
+  {{- with $projectData.clusterResourceWhitelist }}
+  clusterResourceWhitelist:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Namespace resources allowed
+  {{- with $projectData.namespaceResourceWhitelist }}
+  namespaceResourceWhitelist:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Cluster resources denied
+  {{- with $projectData.clusterResourceBlacklist }}
+  clusterResourceBlacklist:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Namespace resources denied
+  {{- with $projectData.namespaceResourceBlacklist }}
+  namespaceResourceBlacklist:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Roles
+  {{- with $projectData.roles }}
+  roles:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

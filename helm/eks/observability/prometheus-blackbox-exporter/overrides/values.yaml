@@ -1,0 +1,94 @@
+# Prometheus Blackbox Exporter - EKS Override Values
+# External endpoint monitoring (HTTP, TCP, ICMP probes)
+
+replicas: 1
+
+# Enable release label for kube-prometheus-stack compatibility
+releaseLabel: true
+
+# Resources
+resources:
+  limits:
+    memory: 300Mi
+    cpu: 200m
+  requests:
+    memory: 50Mi
+    cpu: 50m
+
+# Blackbox modules configuration
+config:
+  modules:
+    # HTTP probe - check HTTP/HTTPS endpoints
+    http_2xx:
+      prober: http
+      timeout: 10s
+      http:
+        valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+        valid_status_codes: [200, 201, 202, 204, 301, 302, 304]
+        follow_redirects: true
+        preferred_ip_protocol: "ip4"
+
+    # HTTP POST probe
+    http_post_2xx:
+      prober: http
+      timeout: 10s
+      http:
+        method: POST
+        valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+        valid_status_codes: [200, 201, 202, 204]
+        preferred_ip_protocol: "ip4"
+
+    # TCP probe - check if TCP port is open
+    tcp_connect:
+      prober: tcp
+      timeout: 5s
+
+    # ICMP probe - ping check
+    icmp:
+      prober: icmp
+      timeout: 5s
+      icmp:
+        preferred_ip_protocol: "ip4"
+
+# ServiceMonitor configuration
+serviceMonitor:
+  # Self-monitoring: scrape Blackbox Exporter's own metrics
+  selfMonitor:
+    enabled: true
+    labels:
+      release: prometheus-stack  # Match kube-prometheus-stack selector
+    interval: 30s
+    scrapeTimeout: 10s
+
+  # Enable ServiceMonitor for probing targets
+  enabled: true
+
+  defaults:
+    labels:
+      release: prometheus-stack  # Match kube-prometheus-stack selector
+    interval: 30s
+    scrapeTimeout: 10s
+    module: http_2xx
+
+  # Define targets to probe (CUSTOMIZE THIS!)
+  targets:
+    # Example: Frontend
+    # - name: myapp-frontend
+    #   url: https://myapp.example.com
+
+    # Example: Backend API health check
+    # - name: myapp-api
+    #   url: https://api.myapp.example.com/health
+
+    # Example: External dependencies
+    # - name: external-api
+    #   url: https://api.external-service.com/status
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity: {}

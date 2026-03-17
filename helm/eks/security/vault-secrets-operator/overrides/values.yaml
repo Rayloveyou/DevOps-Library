@@ -1,0 +1,41 @@
+# Vault Secrets Operator (VSO) - EKS Override Values
+# Syncs secrets from Vault to K8s Secrets (Reloader compatible!)
+
+# Default Vault connection
+defaultVaultConnection:
+  enabled: true
+  address: "http://vault.vault:8200"  # Change to your Vault address
+  skipTLSVerify: false
+
+# Default auth method
+defaultAuthMethod:
+  enabled: true
+  namespace: "vault"  # K8s namespace where VSO runs
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: vault-secrets-operator
+    serviceAccount: vault-secrets-operator
+    # tokenAudiences: []
+
+# Controller settings
+controller:
+  replicas: 1
+
+  # Resources
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# Service Account
+serviceAccount:
+  create: true
+  name: vault-secrets-operator
+
+# Metrics
+metricsService:
+  enabled: true

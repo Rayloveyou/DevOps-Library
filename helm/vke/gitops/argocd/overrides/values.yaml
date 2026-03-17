@@ -1,0 +1,27 @@
+
+configs:
+  secret:
+    githubSecret: "webhook_argocd"
+
+global:
+  domain: argocd.bvdkphuxuyen.sotamed.ai
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+  ingress:
+    enabled: true
+    controller: generic
+    labels: {}
+    annotations:
+      cert-manager.io/cluster-issuer: "letsencrypt-prod"
+      nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+      nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    ingressClassName: "nginx"
+    path: /
+    pathType: Prefix
+    tls: true
+

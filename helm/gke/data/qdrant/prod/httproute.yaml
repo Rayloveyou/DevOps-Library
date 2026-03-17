@@ -1,0 +1,45 @@
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: sotaagents-qdrant-ui
+  namespace: qdrant
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: notex-external-http
+    namespace: gateway
+  hostnames:
+  - "qdrant.sotaagents.ai"
+  rules:
+  - backendRefs:
+    - kind: Service
+      name: qdrant
+      port: 6333
+    matches:
+    - path:
+        type: PathPrefix
+        value: "/"
+# ---
+# apiVersion: networking.gke.io/v1
+# kind: HealthCheckPolicy
+# metadata:
+#   name: sotaagents-qdrant-ui-healthcheck
+#   namespace: qdrant
+# spec:
+#   default:
+#     checkIntervalSec: 10
+#     timeoutSec: 5
+#     healthyThreshold: 1
+#     unhealthyThreshold: 3
+#     logConfig:
+#       enabled: true
+#     config:
+#       type: HTTP
+#       httpHealthCheck:
+#         port: 6333
+#         portName: qdrant
+#         requestPath: /dashboard
+#   targetRef:
+#     group: ""
+#     kind: Service
+#     name: qdrant

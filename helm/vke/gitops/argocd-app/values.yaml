@@ -1,0 +1,240 @@
+namespace: argocd
+repoURL: https://github.com/sotatek-dev/mina-bridge-infra-2
+project: default
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+  syncOptions:
+    - CreateNamespace=true
+apps:
+ - name: mina-bridge-api
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-api
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-crawl-bridge-evm
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-crawl-bridge-evm
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-crawl-bridge-mina
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-crawl-bridge-mina
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-sender-evm
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-sender-evm
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-sender-mina-1
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-sender-mina-1
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-validate-evm-signature-1
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-validate-evm-signature-1
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-validate-evm-signature-2
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-validate-evm-signature-2
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-validate-evm-signature-3
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-validate-evm-signature-3
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-validate-mina-signature-1
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-validate-mina-signature-1
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-validate-mina-signature-2
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-validate-mina-signature-2
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-validate-mina-signature-3
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-validate-mina-signature-3
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-unlock-provider
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-be
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-unlock-provider
+     valueFiles:
+       - values.yaml
+
+ - name: mina-bridge-fe-user
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-fe
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-fe-user
+     valueFiles:
+       - values.yaml
+       
+ - name: mina-bridge-fe-admin
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: mina-bridge-fe
+   source:
+     targetRevision: uat
+     path: helm-charts/mina-bridge-fe-admin
+     valueFiles:
+       - values.yaml
+
+ - name: argocd-apps
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: argocd
+   source:
+     targetRevision: uat
+     path: helm-charts/argocd-app
+     valueFiles:
+       - values.yaml
+
+#  - name: external-dns
+#    destination:
+#      server: https://kubernetes.default.svc
+#      namespace: kube-system
+#    source:
+#      targetRevision: uat
+#      path: helm-charts/external-dns
+#      valueFiles:
+#        - values.yaml
+
+ - name: metrics-server
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: metrics-server
+   source:
+     targetRevision: uat
+     path: helm-charts/metrics-server
+     valueFiles:
+       - values.yaml
+
+#  - name: pushgateway
+#    destination:
+#      server: https://kubernetes.default.svc
+#      namespace: monitoring
+#    source:
+#      targetRevision: main
+#      path: charts/pushgateway
+#      valueFiles:
+#        - ../../env/production/pushgateway/values.yaml
+
+ - name: external-secrets
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: kube-system
+   source:
+     targetRevision: uat
+     path: helm-charts/external-secrets
+     valueFiles:
+       - values.yaml
+
+#  - name: karpenter
+#    destination:
+#      server: https://kubernetes.default.svc
+#      namespace: karpenter
+#    source:
+#      targetRevision: main
+#      path: charts/karpenter
+#      valueFiles:
+#        - ../../env/production/karpenter/values.yaml
+#
+#  - name: loki
+#    destination:
+#      server: https://kubernetes.default.svc
+#      namespace: monitoring
+#    source:
+#      targetRevision: main
+#      path: charts/loki-stack
+#      valueFiles:
+#        - ../../env/production/loki-stack/values.yaml
+
+ - name: kube-prometheus-stack
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: monitoring
+   source:
+     targetRevision: uat
+     path: helm-charts/kube-prometheus-stack
+     valueFiles:
+       - values.yaml
+#
+#  - name: influxdb
+#    destination:
+#      server: https://kubernetes.default.svc
+#      namespace: kube-system
+#    source:
+#      targetRevision: main
+#      path: charts/influxdb
+#      valueFiles:
+#        - ../../env/production/influxdb/values.yaml
+

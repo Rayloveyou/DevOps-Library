@@ -1,0 +1,73 @@
+steps:
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'print-commit-hash'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - 'echo $SHORT_SHA'
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'get-env-file-us'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - 'gcloud secrets versions access latest --secret=$BRANCH_NAME-notex-fe > .env'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'build-docker-image-us'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        echo "Building Docker image (us-central1) with commit hash: $SHORT_SHA"
+        docker build \
+          -t us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-fe:latest \
+          -t us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-fe:$SHORT_SHA \
+          .
+
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'push-docker-image-us'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        echo "Pushing Docker images to us-central1..."
+        docker push us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-fe:latest
+        docker push us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-fe:$SHORT_SHA
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'get-github-token'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - 'gcloud secrets versions access latest --secret=chatwow-cd-token > /workspace/github_token'
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'clone-repo'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        echo "BRANCH_NAME: $BRANCH_NAME"
+        echo "SHORT_SHA: $SHORT_SHA"
+
+        git clone https://<GIT_USER>:$(cat /workspace/github_token)@github.com/<YOUR_ORG>/<YOUR_DEVOPS_REPO>.git
+        cd <YOUR_DEVOPS_REPO>/helm/notex/notex-fe
+
+        git config --global user.email "cloudbuild@gmail.com"
+        git config --global user.name "cloudbuild"
+
+        echo "Target file: overrides/$BRANCH_NAME.yaml"
+        ls -la overrides/
+
+        sed -i -E "s#tag: \"[a-z0-9]+\"#tag: \"${SHORT_SHA}\"#g" overrides/$BRANCH_NAME.yaml
+
+        echo "After sed:"
+        git diff overrides/$BRANCH_NAME.yaml
+
+        git add overrides/$BRANCH_NAME.yaml
+        git commit --allow-empty -m "[CloudBuild] update tag $SHORT_SHA to deploy fe"
+        git push origin main
+
+options:
+  logging: CLOUD_LOGGING_ONLY

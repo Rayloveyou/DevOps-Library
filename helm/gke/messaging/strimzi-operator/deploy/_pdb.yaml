@@ -1,0 +1,9 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kafka-pdb
+spec:
+  minAvailable: 2 # assume that we have 3 brokers
+  selector:
+    matchLabels:
+      app: kafka

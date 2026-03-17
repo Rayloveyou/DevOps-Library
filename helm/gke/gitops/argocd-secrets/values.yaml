@@ -1,0 +1,17 @@
+externalSecrets:
+    - name: notex-github-creds
+      labels:
+          argocd.argoproj.io/secret-type: repository
+      secretName: notex-github-creds
+      refreshInterval: 1m
+      secretStoreName: notex-cluster-store
+      secretManagerName: prod-notex-argocd
+      secrets:
+          - key: type
+            property: github.type
+          - key: url
+            property: github.url
+          - key: username
+            property: github.username
+          - key: password
+            property: github.password

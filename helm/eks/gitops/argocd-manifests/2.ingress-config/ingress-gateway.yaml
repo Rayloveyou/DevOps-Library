@@ -1,0 +1,55 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  namespace: ingress-master
+  name: aws-alb-ingress
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+
+    alb.ingress.kubernetes.io/load-balancer-name: onedns-alb-ingress
+    alb.ingress.kubernetes.io/tags: |
+      CreatedBy=aws-lb-controller,Env=staging,Project=Onedns,Type=alb-ingress
+    alb.ingress.kubernetes.io/subnets: subnet-0e3247d2181e054bd,subnet-08e8995a412cb1cce,subnet-052e945b8b42a0abc
+    alb.ingress.kubernetes.io/security-groups: sg-07ddf18c5fa4b4c1b
+    ## SSL Settings
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}, {"HTTP":80}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:651706741325:certificate/9a29112d-de09-4ac5-949e-20dde0e2963c
+    # redirect all HTTP to HTTPS
+    alb.ingress.kubernetes.io/actions.ssl-redirect: '{"Type": "redirect", "RedirectConfig": { "Protocol": "HTTPS", "Port": "443", "StatusCode": "HTTP_301"}}'
+spec:
+  ingressClassName: alb
+  rules:
+    # Other domain - route to NGINX (tool)
+    - host: "*.stg.fulgo.co.kr"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ingress-nginx-controller
+                port:
+                  number: 80
+    # API domain - route to NGINX (gateway service)
+    - host: "api.stg.fulgo.co.kr"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ingress-nginx-controller
+                port:
+                  number: 80
+    # WMS domain - route to NGINX
+    - host: "wms.stg.fulgo.co.kr"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ingress-nginx-controller
+                port:
+                  number: 80

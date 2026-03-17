@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gha-runner
+  namespace: runner
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::651706741325:role/GithubRunnerRole

@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: runner-controller
+  namespace: argocd
+  labels:
+    app.kubernetes.io/environment: common
+    app.kubernetes.io/name: runner-controller
+    app.kubernetes.io/part-of: runner
+    app.kubernetes.io/tier: infrastructure
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/Onei-Soft/platform
+    targetRevision: main
+    path: charts/gha-runner-scale-set-controller
+    helm:
+      releaseName: runner-controller
+      valueFiles:
+        - values/gha-runner-scale-set-controller.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: runner
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

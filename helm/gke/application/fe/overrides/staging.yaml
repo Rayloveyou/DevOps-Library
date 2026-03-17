@@ -1,0 +1,41 @@
+image:
+  repository: us-central1-docker.pkg.dev/notex-445302/staging-chartx/fe:fbbe71c
+fullnameOverride: chartx-fe
+service:
+  port: 3000
+resources:
+  requests:
+    cpu: 200m
+    memory: 500M
+  limits:
+    cpu: 500m
+    memory: 1000M
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+
+HTTPRoute:
+  enabled: true
+  parentRefs:
+    - name: kong
+      namespace: kong-gateway
+  hostnames:
+    - stg.chartx.jp
+
+HealthCheckPolicy:
+  enabled: false
+
+nodeSelector:
+  type: notex-application
+
+tolerations: 
+  - key: "type"
+    operator: "Equal"
+    value: "notex-application"
+    effect: "NoSchedule"

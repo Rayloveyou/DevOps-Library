@@ -1,0 +1,104 @@
+# Vault - EKS Override Values
+# HashiCorp Vault with AWS KMS Auto-Unseal
+
+# Vault Agent Injector
+injector:
+  enabled: true
+  replicas: 1
+  agentDefaults:
+    cpuLimit: "500m"
+    cpuRequest: "250m"
+    memLimit: "128Mi"
+    memRequest: "64Mi"
+
+# Vault Server
+server:
+  # High Availability Mode
+  ha:
+    enabled: true
+    replicas: 3
+    raft:
+      enabled: false  # Using PostgreSQL instead of Raft
+    config: |
+      ui = true
+
+      listener "tcp" {
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+
+      # AWS KMS Auto-Unseal
+      seal "awskms" {
+        region     = "ap-southeast-1"  # Change to your region
+        kms_key_id = "YOUR_KMS_KEY_ARN"  # Change this!
+      }
+
+      service_registration "kubernetes" {}
+
+      # PostgreSQL Storage Backend (recommended for production)
+      storage "postgresql" {
+        connection_url = "postgres://USER:PASSWORD@RDS_ENDPOINT:5432/vault"  # Change this!
+        table = "vault_kv_store"
+        ha_enabled = "true"
+        ha_table = "vault_ha_locks"
+      }
+
+      # Alternative: Raft Storage (no external DB needed)
+      # storage "raft" {
+      #   path = "/vault/data"
+      #   node_id = "HOSTNAME"
+      # }
+
+  # Service Account with IRSA for AWS KMS access
+  serviceAccount:
+    create: true
+    name: "vault-server"
+    annotations:
+      eks.amazonaws.com/role-arn: "YOUR_VAULT_IAM_ROLE_ARN"  # Change this!
+
+  # Persistent storage (only needed for Raft mode)
+  dataStorage:
+    enabled: false  # Disable when using PostgreSQL
+    # enabled: true  # Enable for Raft mode
+    # size: 10Gi
+    # storageClass: "gp3"
+
+  # Resources
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  # Ingress (optional - for UI access)
+  ingress:
+    enabled: false
+    # enabled: true
+    # ingressClassName: "nginx"
+    # annotations:
+    #   cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    # hosts:
+    #   - host: vault.example.com
+    #     paths:
+    #       - /
+    # tls:
+    #   - secretName: vault-tls
+    #     hosts:
+    #       - vault.example.com
+
+  # Standalone mode (for dev/test)
+  standalone:
+    enabled: false
+
+# CSI Provider (for mounting secrets as volumes)
+csi:
+  enabled: false
+  # enabled: true  # Enable for CSI driver integration
+
+# UI
+ui:
+  enabled: true
+  serviceType: ClusterIP

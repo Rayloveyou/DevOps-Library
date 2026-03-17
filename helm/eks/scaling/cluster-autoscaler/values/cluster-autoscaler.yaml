@@ -1,0 +1,13 @@
+autoDiscovery:
+  enabled: true
+  clusterName: "Onedns-cluster"
+
+awsRegion: "ap-northeast-2"
+cloudProvider: "aws"
+rbac:
+  create: true
+  serviceAccount:
+    create: true
+    name: "cluster-autoscaler"
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::651706741325:role/AmazonEKSClusterAutoscalerRole-20250921070456249700000008

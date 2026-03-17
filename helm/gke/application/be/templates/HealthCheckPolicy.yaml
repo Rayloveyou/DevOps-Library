@@ -1,0 +1,63 @@
+{{- if .Values.HealthCheckPolicies }}
+{{- range .Values.HealthCheckPolicies }}
+{{- if .enabled }}
+---
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace | quote }}
+spec:
+  default:
+    checkIntervalSec: {{ .config.checkIntervalSec | default 10 }}
+    timeoutSec: {{ .config.timeoutSec | default 5 }}
+    healthyThreshold: {{ .config.healthyThreshold | default 1 }}
+    unhealthyThreshold: {{ .config.unhealthyThreshold | default 3 }}
+    logConfig:
+      enabled: {{ .config.logEnabled | default true }}
+    config:
+      type: {{ .config.type | default "HTTP" }}
+      {{- if eq (.config.type | default "HTTP") "HTTP" }}
+      httpHealthCheck:
+        port: {{ .config.port }}
+        portName: {{ .config.portName | default "http" }}
+        requestPath: {{ .config.requestPath | default "/" }}
+      {{- end }}
+  targetRef:
+    group: {{ .targetRef.group | default "" | quote }}
+    kind: {{ .targetRef.kind | default "Service" }}
+    name: {{ .targetRef.name }}
+{{- end }}
+{{- end }}
+{{- else if .Values.HealthCheckPolicy }}
+{{- if .Values.HealthCheckPolicy.enabled }}
+---
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ .Values.HealthCheckPolicy.name | default (include "be.fullname" .) }}
+  namespace: {{ $.Release.Namespace | quote }}
+spec:
+  default:
+    {{- with .Values.HealthCheckPolicy.config }}
+    checkIntervalSec: {{ .checkIntervalSec | default 10 }}
+    timeoutSec: {{ .timeoutSec | default 5 }}
+    healthyThreshold: {{ .healthyThreshold | default 1 }}
+    unhealthyThreshold: {{ .unhealthyThreshold | default 3 }}
+    logConfig:
+      enabled: {{ .logEnabled | default true }}
+    config:
+      type: {{ .type | default "HTTP" }}
+      {{- if eq (.type | default "HTTP") "HTTP" }}
+      httpHealthCheck:
+        port: {{ .port | default 3333 }}
+        portName: {{ .portName | default "http" }}
+        requestPath: {{ .requestPath | default "/" }}
+      {{- end }}
+    {{- end }}
+  targetRef:
+    group: {{ .Values.HealthCheckPolicy.targetRef.group | default "" | quote }}
+    kind: {{ .Values.HealthCheckPolicy.targetRef.kind | default "Service" }}
+    name: {{ .Values.HealthCheckPolicy.targetRef.name | default (include "be.fullname" .) }}
+{{- end }}
+{{- end }}

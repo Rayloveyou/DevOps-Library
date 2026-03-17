@@ -1,0 +1,37 @@
+config:
+  clients:
+    - url: http://loki:3100/loki/api/v1/push
+  snippets:
+    extraScrapeConfigs: |
+      - job_name: kubernetes-pods-app-logs
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_log_enable]
+            regex: "true"
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_annotation_log_team]
+            target_label: team
+          - source_labels: [__meta_kubernetes_pod_annotation_log_env]
+            target_label: env
+          - source_labels: [__meta_kubernetes_pod_annotation_log_service]
+            target_label: service
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_container_name]
+            target_label: container
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_namespace, __meta_kubernetes_pod_name, __meta_kubernetes_pod_uid, __meta_kubernetes_pod_container_name]
+            separator: "_"
+            target_label: __path__
+            replacement: /var/log/pods/${1}_${2}_${3}/${4}/*.log
+tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "application"
+    effect: "NoSchedule"
+  - key: "dedicated"
+    operator: "Equal"
+    value: "gha-runner"
+    effect: "NoSchedule"

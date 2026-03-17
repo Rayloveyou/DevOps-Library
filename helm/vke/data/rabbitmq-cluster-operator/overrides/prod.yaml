@@ -1,0 +1,161 @@
+
+
+global:
+  defaultStorageClass: "retain-storage-class"
+
+rabbitmqImage:
+  repository: bitnamilegacy/rabbitmq
+credentialUpdaterImage:
+  repository: bitnamilegacy/rabbitmq-credential-updater
+
+clusterOperator:
+  image:
+    repository: bitnamilegacy/rabbitmq-cluster-operator
+  tolerations: 
+    - key: dedicated
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+msgTopologyOperator:
+  image:
+    repository: bitnamilegacy/rmq-messaging-topology-operator
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+
+# Deploy RabbitMQ Cluster Instance
+extraDeploy:
+  # Secret cho default user credentials
+  # Operator sẽ tự động dùng secret có tên pattern: <cluster-name>-default-user
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: rabbitmq-cluster-default-user
+    type: Opaque
+    stringData:
+      username: guest
+      password: "guest"
+      default_user.conf: |
+        default_user = guest
+        default_pass = guest
+
+  # RabbitMQ Cluster Instance
+  - apiVersion: rabbitmq.com/v1beta1
+    kind: RabbitmqCluster
+    metadata:
+      name: rabbitmq-cluster
+    spec:
+      replicas: 3
+
+      # Sử dụng image version 4.1.3
+      image: bitnamilegacy/rabbitmq:4.1.3-debian-12-r1
+
+      persistence:
+        storageClassName: "retain-storage-class"
+        storage: 10Gi
+
+      # Resource limits
+      resources:
+        requests:
+          cpu: 500m
+          memory: 1Gi
+        limits:
+          cpu: 1000m
+          memory: 2Gi
+
+      # Tolerations cho platform nodes
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+
+      # RabbitMQ configuration
+      rabbitmq:
+        # Chỉ override những config KHÁC với operator defaults
+        # Override partition handling: pause_minority → autoheal
+        # autoheal: Tự động restart nodes ở partition nhỏ hơn để rejoin cluster
+        # pause_minority: Pause nodes ở partition nhỏ hơn (safer, nhưng cần manual intervention)
+        additionalConfig: |
+          cluster_partition_handling = autoheal
+          log.console.level = info
+
+  # Ingress for RabbitMQ Management UI
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: rabbitmq-management-ingress
+      annotations:
+        # Cert-manager: Auto generate Let's Encrypt SSL certificate
+        cert-manager.io/cluster-issuer: letsencrypt-prod
+        # Nginx specific annotations
+        nginx.ingress.kubernetes.io/ssl-redirect: "true"
+        nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+        # Proxy settings for Management UI
+        nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+        nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+        nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+    spec:
+      ingressClassName: nginx
+      rules:
+        - host: rabbitmq.bvdkphuxuyen.sotamed.ai
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: rabbitmq-cluster
+                    port:
+                      number: 15672
+      tls:
+        - hosts:
+            - rabbitmq.bvdkphuxuyen.sotamed.ai
+          secretName: rabbitmq-management-tls-prod
+
+  # ══════════════════════════════════════════════════════════════
+  # Additional Admin User: admin/admin
+  # ══════════════════════════════════════════════════════════════
+
+  # Secret cho admin user credentials
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: rabbitmq-admin-user-credentials
+    type: Opaque
+    stringData:
+      username: admin
+      password: "c290YXRla0AyMDI2"
+
+  # Tạo admin user (có full quyền quản trị)
+  - apiVersion: rabbitmq.com/v1beta1
+    kind: User
+    metadata:
+      name: admin-user
+    spec:
+      rabbitmqClusterReference:
+        name: rabbitmq-cluster
+      importCredentialsSecret:
+        name: rabbitmq-admin-user-credentials
+      # Tags: administrator = full admin access
+      tags:
+        - administrator
+
+  # Set permissions cho admin trên default vhost "/"
+  - apiVersion: rabbitmq.com/v1beta1
+    kind: Permission
+    metadata:
+      name: admin-user-permission
+    spec:
+      vhost: /
+      userReference:
+        name: admin-user
+      permissions:
+        write: ".*"
+        configure: ".*"
+        read: ".*"
+      rabbitmqClusterReference:
+        name: rabbitmq-cluster

@@ -1,0 +1,103 @@
+apiVersion: gateway-operator.konghq.com/v1beta1
+kind: GatewayConfiguration
+metadata:
+  name: kong
+  namespace: kong-gateway
+spec:
+  controlPlaneOptions: 
+    deployment:
+      replicas: 3
+      podTemplateSpec:
+        spec:
+          containers:
+          - name: controller
+            resources:
+              limits:
+                cpu: 1000m
+                memory: 1024Mi
+              requests:
+                cpu: 250m
+                memory: 200Mi
+  dataPlaneOptions:
+    network:
+      services:
+        ingress:
+          type: LoadBalancer
+          annotations:
+            networking.gke.io/load-balancer-ip-addresses: "sota-agents-prod-lb-static-ip"
+            cloud.google.com/l4-rbs: "enabled"
+    deployment:
+      podTemplateSpec:
+        metadata:
+          labels:
+            dataplane-pod-label: example
+          annotations:
+            dataplane-pod-annotation: example
+        spec:
+          volumes:
+          - name: cluster-certificate
+          - name: sidecar-vector-config-volume
+            configMap:
+              name: sidecar-vector-config
+          - name: proxy-logs
+            emptyDir:
+              sizeLimit: 128Mi
+          containers:
+          - name: proxy
+            image: kong/kong-gateway:3.9.1.0
+            resources:
+              requests:
+                memory: 64Mi
+                cpu: 250m
+              limits:
+                memory: 1024Mi
+                cpu: 1000m
+            env:
+            #     - name: KONG_ADMIN_GUI_PATH
+            #       value: "/"
+            #     - name: KONG_ADMIN_GUI_URL
+            #       value: "http://localhost:8002/manager"
+                # - name: KONG_ADMIN_LISTEN
+                #   value: "0.0.0.0:8001"
+            readinessProbe:
+              initialDelaySeconds: 1
+              periodSeconds: 1
+---
+kind: GatewayClass
+apiVersion: gateway.networking.k8s.io/v1
+metadata:
+ name: kong
+spec:
+ controllerName: konghq.com/gateway-operator
+ parametersRef:
+   group: gateway-operator.konghq.com
+   kind: GatewayConfiguration
+   name: kong
+   namespace: kong-gateway
+---
+kind: Gateway
+apiVersion: gateway.networking.k8s.io/v1
+metadata:
+ name: kong
+ namespace: kong-gateway
+spec:
+ gatewayClassName: kong
+ listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    allowedRoutes:
+        namespaces:
+          from: All
+  # - name: https
+  #   protocol: HTTPS
+  #   port: 443
+  #   tls:
+  #       mode: Terminate
+  #       certificateRefs:
+  #         - kind: Secret
+  #           name: staging-sota-agents
+  #           group: ""
+  #   allowedRoutes:
+  #       namespaces:
+  #         from: All

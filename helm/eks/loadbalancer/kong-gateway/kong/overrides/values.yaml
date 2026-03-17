@@ -1,0 +1,56 @@
+# Kong Gateway - EKS Override Values
+# Using Gateway API with NLB + cert-manager for SSL
+
+# Use Kong Gateway image
+image:
+  repository: kong/kong-gateway
+  tag: "3.9"
+
+# DB-less mode (recommended for K8s)
+env:
+  database: "off"
+  router_flavor: "expressions"
+
+# Ingress Controller with Gateway API support
+ingressController:
+  enabled: true
+  installCRDs: false  # Install Gateway API CRDs separately
+  env:
+    feature_gates: "GatewayAlpha=true"
+
+# Proxy service - NLB mode
+proxy:
+  enabled: true
+  type: LoadBalancer
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+  http:
+    enabled: true
+    servicePort: 80
+    containerPort: 8000
+  tls:
+    enabled: true
+    servicePort: 443
+    containerPort: 8443
+
+# Admin API (disabled for security)
+admin:
+  enabled: false
+
+# PostgreSQL (disabled - DB-less mode)
+postgresql:
+  enabled: false
+
+# Replica count
+replicaCount: 2
+
+# Resources
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi

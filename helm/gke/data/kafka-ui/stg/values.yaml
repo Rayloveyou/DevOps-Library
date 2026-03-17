@@ -1,0 +1,41 @@
+yamlApplicationConfig:
+  kafka:
+    clusters:
+      - name: yaml
+        bootstrapServers: sota-agent-staging-kafka-kafka-bootstrap:9092
+  auth:
+    type: LOGIN_FORM
+  spring:
+    security:
+      user:
+        name: admin
+        password: A31+Soeb!42,[ruZ
+        
+  management:
+    health:
+      ldap:
+        enabled: false
+
+resources:
+  limits:
+    cpu: 300m
+    memory: 512Mi
+  requests:
+    cpu: 200m
+    memory: 312Mi
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: app
+              operator: In
+              values:
+                - kafka-broker
+                
+tolerations:
+- key: app
+  operator: Equal
+  value: kafka-broker
+  effect: NoSchedule

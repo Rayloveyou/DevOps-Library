@@ -1,0 +1,218 @@
+fullnameOverride: keycloak
+image:
+  repository: vcr.vngcloud.vn/109965-pacsai/keycloak
+  tag: 26.2.0.0-rc1
+
+registrySecret:
+  create: true
+  name: keycloak-registry-secret
+  registry: "vcr.vngcloud.vn"
+  username: "109965-sotatek_dev"
+  password: "j9pWzrMIWssZPLLDWWmvnx4VIgbYcF3w"
+
+# ServiceAccount cho Pod (Pod sẽ kế thừa imagePullSecrets từ SA)
+serviceAccount:
+  create: true
+  name: ""            # để rỗng dùng helper keycloak.serviceAccountName
+  annotations: {}
+  imagePullSecrets:
+    - name: keycloak-registry-secret
+
+# Node scheduling configuration
+nodeSelector:
+  type: tool
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: tool
+    effect: NoSchedule
+
+podAnnotations:
+  reloader.stakater.com/auto: "true"
+
+pvc:
+  - name: keycloak-realms
+    size: 2Gi
+    storageClassName: retain-storage-class  
+  - name: keycloak-themes
+    size: 2Gi
+    storageClassName: retain-storage-class  
+
+env:
+  KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
+  KC_BOOTSTRAP_ADMIN_PASSWORD: "U290YXRla0AyMDI2"
+  KC_DB: "postgres"
+  KC_DB_URL_HOST: "10.1.16.24"
+  KC_DB_PORT: "5432"
+  KC_DB_USERNAME: "pacs_user"
+  KC_DB_PASSWORD: "sotatek2025"
+  KC_HTTP_ENABLED: "true"
+  KC_HOSTNAME_STRICT: "false"
+  KC_PROXY_HEADERS: "xforwarded"
+
+service:
+  ports:
+    - port: 8080
+      name: http
+      protocol: TCP
+      targetPort: 8080
+    - port: 9000
+      name: metrics
+      protocol: TCP
+      targetPort: 9000
+
+args:
+  - "start"
+  - "--hostname=https://keycloak.bvdkphuxuyen.sotamed.ai"
+  # - "--optimized"
+  - "--import-realm"
+
+volumeMounts:
+  - name: keycloak-realms-volume
+    mountPath: /opt/keycloak/data/import
+
+
+volumes:
+  - name: keycloak-realms-volume
+    configMap:
+      name: keycloak-realm
+
+# Loki Stack Configuration for Tool Namespace with MinIO Storage
+
+# Test pod configuration
+test_pod:
+  enabled: false
+
+# Node scheduling configuration
+nodeSelector:
+  type: tool
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: tool
+    effect: NoSchedule
+
+# Loki configuration
+loki:
+  enabled: true
+  isDefault: false
+  url: http://{{(include "loki.serviceName" .)}}:{{ .Values.loki.service.port }}
+  
+  # Storage configuration with MinIO (S3-compatible)
+  persistence:
+    enabled: false  # Disable PVC since we use MinIO
+  
+  # Loki configuration for MinIO storage
+  config:
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9096
+    common:
+      path_prefix: /loki
+      storage:
+        s3:
+          endpoint: http://minio:9000
+          bucketnames: loki
+          region: us-east-1
+          access_key_id: minio
+          secret_access_key: 123@1234
+          s3forcepathstyle: true
+          insecure: true
+      replication_factor: 1
+      ring:
+        instance_addr: 127.0.0.1
+        kvstore:
+          store: inmemory
+    schema_config:
+      configs:
+        - from: 2020-10-24
+          store: boltdb-shipper
+          object_store: s3
+          schema: v11
+          index:
+            prefix: index_
+            period: 24h
+    ruler:
+      alertmanager_url: http://localhost:9093
+    analytics:
+      reporting_enabled: false
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 3100
+
+  # Resources
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+
+  # Readiness and liveness probes
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: http-metrics
+    initialDelaySeconds: 45
+  livenessProbe:
+    httpGet:
+      path: /ready
+      port: http-metrics
+    initialDelaySeconds: 45
+
+  # Disable Grafana datasource since we have existing Grafana
+  datasource:
+    jsonData: "{}"
+    uid: ""
+
+# Promtail configuration
+promtail:
+  enabled: true
+  config:
+    logLevel: info
+    serverPort: 3101
+    clients:
+     
+
+# Resources configuration
+resources:
+  limits:
+    cpu: "1"
+    memory: "2Gi"
+  requests:
+    cpu: "500m"
+    memory: "1Gi"
+
+# Common labels
+commonLabels:
+  code: "service"
+  type: "tool"
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+  hosts:
+    - host: keycloak.bvdkphuxuyen.sotamed.ai
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: keycloak-tls-prod
+      hosts:
+        - keycloak.bvdkphuxuyen.sotamed.ai

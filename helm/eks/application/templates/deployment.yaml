@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "d23-application.fullname" . }}
+  labels:
+    {{- include "d23-application.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "d23-application.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if .Values.logCollector.enabled }}
+        log_enable: "true"
+        log_team: {{ .Values.info.project }}
+        log_env: {{ .Values.info.environment }}
+        log_service: {{ .Values.info.service }}
+        {{- end }}
+
+        {{- if .Values.injectEnvironment.enabled }}
+        vault.hashicorp.com/agent-inject: 'true'
+        vault.hashicorp.com/role: '{{ .Values.nameOverride }}-role'
+        vault.hashicorp.com/agent-inject-secret-config: 'secret/data/{{ .Values.info.project }}/{{ .Values.info.environment }}/{{ .Values.info.service }}'
+        vault.hashicorp.com/agent-inject-template-config: |
+          {{`{{- with secret "secret/data`}}/{{ .Values.info.project }}/{{ .Values.info.environment }}/{{ .Values.info.service }}{{`" -}}`}}
+            {{`{{- range $k, $v := .Data.data }}`}}
+               {{`{{ $k }}`}}="{{`{{ $v }}`}}"
+            {{`{{- end }}`}}
+          {{`{{- end }}`}}
+        {{- if .Values.injectEnvironment.envPath }}
+        vault.hashicorp.com/agent-inject-file-config: '{{ .Values.injectEnvironment.envFileName }}'
+        vault.hashicorp.com/secret-volume-path: '{{ .Values.injectEnvironment.envPath }}'
+        {{- end }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "d23-application.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "d23-application.serviceAccountName" . }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          {{- if .Values.image.entrypoint.override }}
+          command: {{ toYaml .Values.image.entrypoint.command | nindent 12 }}
+          args: {{ toYaml .Values.image.entrypoint.args | nindent 12 }}
+          {{- end }}
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

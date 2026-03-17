@@ -1,0 +1,24 @@
+dashboards:
+  enable: true
+  namespace: monitoring
+image:
+  registry: ""
+  repository: ""
+  name: operator
+  tag: "0.43.0"
+defaultImageTag: 0.43.0
+
+nodeSelector:
+  app: kafka-controller
+
+tolerations:
+  - key: app
+    operator: Equal
+    value: kafka-controller
+    effect: NoSchedule
+
+watchNamespaces: []
+watchAnyNamespace: true
+extraEnvs:
+  - name: STRIMZI_KUBERNETES_VERSION
+    value: "major=1,minor=33"

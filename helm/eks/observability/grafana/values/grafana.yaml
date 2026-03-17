@@ -1,0 +1,56 @@
+adminUser: admin
+adminPassword: sotatek@2025
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: true
+  hosts:
+    - grafana.stg.fulgo.co.kr
+  ingressClassName: ingress-nginx
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server:80
+        access: proxy
+        isDefault: true
+      - name: Loki
+        type: loki
+        url: http://loki:3100
+        access: proxy
+
+# Dashboard provider
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: 'default'
+        orgId: 1
+        folder: ''
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+# Dashboards
+dashboards:
+  default:
+    node-exporter-full:
+      gnetId: 1860
+      revision: 29
+      datasource: Prometheus
+    container-log-dashboard:
+      gnetId: 16966
+      revision: 1
+      datasource: Loki
+    loki-service-log:
+      gnetId: 15141
+      revision: 1
+      datasource: Loki

@@ -1,0 +1,59 @@
+# Redis - EKS Override Values
+# Bitnami Redis Chart
+
+# Architecture: standalone or replication
+architecture: replication
+
+# Authentication
+auth:
+  enabled: false
+  password: "your-redis-password"  # Change this!
+
+# Storage class for EKS
+global:
+  defaultStorageClass: "gp3"
+
+# Master configuration
+master:
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: "gp3"
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Replica configuration (only used when architecture: replication)
+replica:
+  replicaCount: 2
+  persistence:
+    enabled: true
+    size: 8Gi
+    storageClass: "gp3"
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Metrics for Prometheus
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false  # Enable if using Prometheus Operator
+
+# Sentinel configuration (for HA)
+sentinel:
+  enabled: false
+  # Enable for high availability:
+  # enabled: true
+  # masterSet: mymaster
+  # quorum: 2

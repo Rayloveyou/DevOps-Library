@@ -1,0 +1,8 @@
+master:
+  service:
+    type: LoadBalancer
+image:
+  repository: bitnamilegacy/redis
+global:
+  security:
+    allowInsecureImages: true

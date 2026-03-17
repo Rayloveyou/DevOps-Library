@@ -1,0 +1,55 @@
+image:
+  repository: us-central1-docker.pkg.dev/notex-445302/notex-mini/fe:48ea76b
+fullnameOverride: chartx-fe
+service:
+  port: 3000
+resources:
+  requests:
+    memory: 500M
+    cpu: 200m
+  limits:
+    memory: 1000M
+    cpu: 500m
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+
+HTTPRoute:
+  enabled: true
+  parentRefs:
+    - kind: Gateway
+      name: cloudflare-external-http
+      namespace: gateway
+  hostnames:
+    - chartx.jp
+
+HealthCheckPolicy:
+  enabled: true
+  name: lb-healthcheck-chartx-fe
+  config:
+    checkIntervalSec: 10
+    timeoutSec: 5
+    healthyThreshold: 1
+    unhealthyThreshold: 3
+    logEnabled: true
+    type: HTTP
+    requestPath: /health
+  targetRef:
+    group: ""
+    kind: Service
+    name: chartx-fe
+
+nodeSelector:
+  instance_type: notex-mini
+
+tolerations: 
+  - key: "instance_type"
+    operator: "Equal"
+    value: "notex-mini"
+    effect: "NoSchedule"

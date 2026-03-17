@@ -1,0 +1,56 @@
+name: Cleanup Images
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: List all images before cleanup
+        run: docker images
+      
+      - name: Remove unused images by pattern older than 24h
+        run: |
+          patterns=(
+            "ris-api"
+            "ris.dicom-service"
+            "pdf.service"
+            "clinic-migrations-applying-script"
+            "md-migrations-applying-script"
+            "esign-migrations-applying-script"
+            "vcr.vngcloud.vn/109965-pacsai/ris-api"
+            "vcr.vngcloud.vn/109965-pacsai/ris-dicom-service"
+            "vcr.vngcloud.vn/109965-pacsai/pdf-service"
+            "vcr.vngcloud.vn/109965-pacsai/migration-clinic"
+            "vcr.vngcloud.vn/109965-pacsai/migration-md"
+          )
+
+          echo "Finding and removing images older than 24h with matching patterns..."
+          cutoff_date=$(date -d '24 hours ago' +%s)
+
+          for pattern in "${patterns[@]}"; do
+            echo "Processing pattern: $pattern"
+
+            docker images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.CreatedAt}}" \
+              | grep "$pattern" \
+              | grep -v "<none>" \
+              | while read -r repo_tag img_id created_at; do
+                  img_timestamp=$(date -d "$created_at" +%s 2>/dev/null || echo 0)
+          
+                  if [ "$img_timestamp" -lt "$cutoff_date" ] && [ "$img_timestamp" -gt 0 ]; then
+                    echo "Deleting old image: $repo_tag ($img_id)"
+                    docker rmi "$img_id" 2>/dev/null || echo "Failed to delete $img_id (might be in use)"
+                  fi
+                done
+          done
+
+          echo "Pruning all unused images older than 24h..."
+          docker image prune -a --filter "until=24h" -f
+
+      - name: Show images after cleanup
+        run: docker images

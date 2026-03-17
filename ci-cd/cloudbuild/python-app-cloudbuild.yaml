@@ -1,0 +1,83 @@
+steps:
+## Build API
+- name: 'gcr.io/cloud-builders/docker'
+  args: [
+    'build',
+    '-f', 'docker/Dockerfile.app',
+    '-t', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-app:$SHORT_SHA',
+    '-t', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-app:latest',
+    '.'
+  ]
+
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-app:$SHORT_SHA']
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-app:latest']
+
+## Build Celery
+- name: 'gcr.io/cloud-builders/docker'
+  args: [
+    'build',
+    '-f', 'docker/Dockerfile.celery',
+    '-t', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-celery:$SHORT_SHA',
+    '-t', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-celery:latest',
+    '.'
+  ]
+
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-celery:$SHORT_SHA']
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-celery:latest']
+
+## Build Meeting Consumer
+- name: 'gcr.io/cloud-builders/docker'
+  args: [
+    'build',
+    '-f', 'docker/Dockerfile.meeting',
+    '-t', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-meeting:$SHORT_SHA',
+    '-t', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-meeting:latest',
+    '.'
+  ]
+
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-meeting:$SHORT_SHA']
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', 'us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-meeting:latest']
+
+## Get github token from secret manager
+- name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+  id: "get-github-token"
+  entrypoint: "bash"
+  args:
+    - "-c"
+    - "gcloud secrets versions access latest --secret=chatwow-cd-token > /workspace/github_token"
+
+## Clone repo and update tag
+- name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+  id: "clone-repo"
+  entrypoint: "bash"
+  args:
+    - "-c"
+    - |
+      git clone https://<GIT_USER>:$(cat /workspace/github_token)@github.com/<YOUR_ORG>/<YOUR_DEVOPS_REPO>.git
+      cd <YOUR_DEVOPS_REPO>/helm/notex/notex-be
+      
+      git config --global user.email "cloudbuild@gmail.com"
+      git config --global user.name "cloudbuild"
+
+      sed -i -E "s#(us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/(notex-(celery|app|meeting))):[a-z0-9]+#\1:${SHORT_SHA}#g" overrides/$BRANCH_NAME.yaml
+
+      git add overrides/$BRANCH_NAME.yaml
+      git commit --allow-empty -m "[CloudBuild] update tag $SHORT_SHA to deploy backend"
+      git push origin main
+
+images:
+- us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-app:$SHORT_SHA
+- us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-app:latest
+- us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-celery:$SHORT_SHA
+- us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-celery:latest
+- us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-meeting:$SHORT_SHA
+- us-central1-docker.pkg.dev/notex-445302/$BRANCH_NAME-notex/notex-meeting:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

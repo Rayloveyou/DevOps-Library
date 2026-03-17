@@ -1,0 +1,9 @@
+chromadb:
+  envConfigmap: chromadb-env-config
+  dataVolumeSize: "50Gi"
+  persistDirectory: /chroma/chroma
+  apiVersion: 0.5.0
+  auth:
+    token:
+      headerType: AUTHORIZATION
+      value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiY3VvbmcifQ.g6froQOF9XvvT0IhlXmT-WF1FN6uqO3eS3lED41OGaw

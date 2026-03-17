@@ -1,0 +1,55 @@
+# ArgoCD Values Override (EKS)
+# Only override what you need - everything else uses defaults from values.yaml
+
+# =============================================================================
+# Server - UI & API
+# =============================================================================
+server:
+  # Ingress configuration
+  ingress:
+    enabled: true
+    hostname: argocd.example.com        # <-- CHANGE THIS
+    ingressClassName: nginx             # or: alb, ingress-nginx
+    tls: true
+    annotations: {}
+      # For AWS ALB:
+      # alb.ingress.kubernetes.io/scheme: internet-facing
+      # alb.ingress.kubernetes.io/target-type: ip
+      # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:...
+
+  # Resources (optional - uncomment to customize)
+  # resources:
+  #   requests:
+  #     cpu: 100m
+  #     memory: 128Mi
+  #   limits:
+  #     cpu: 500m
+  #     memory: 256Mi
+
+# =============================================================================
+# Configs
+# =============================================================================
+configs:
+  params:
+    # Set true if TLS terminated at load balancer
+    server.insecure: true
+
+  # RBAC (optional - uncomment to add users)
+  # rbac:
+  #   policy.csv: |
+  #     g, developer, role:readonly
+  #     p, role:readonly, exec, create, */*, allow
+  #   policy.default: role:readonly
+
+  # ConfigMap (optional - uncomment to customize)
+  # cm:
+  #   accounts.developer: apiKey, login
+  #   accounts.developer.enabled: "true"
+  #   timeout.reconciliation: 60s
+  #   exec.enabled: true
+
+# =============================================================================
+# Redis HA (for production)
+# =============================================================================
+redis-ha:
+  enabled: false    # Set true for production HA setup

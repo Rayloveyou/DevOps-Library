@@ -1,0 +1,14 @@
+ingress:
+  enabled: true
+  ingressClassName: "ingress-nginx"
+  hosts:
+    - host: pgadmin.stg.fulgo.co.kr
+      paths:
+        - path: /
+          pathType: Prefix
+env:
+  email: admin@admin.com
+  password: sotatek@2025
+
+persistentVolume:
+  storageClass: "ebs-gp3"

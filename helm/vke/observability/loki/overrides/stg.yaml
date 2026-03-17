@@ -1,0 +1,84 @@
+# Loki overrides for STG cluster
+# Retention: 3 days | Storage: 5Gi | Resources: reduced
+
+deploymentMode: SingleBinary
+
+namespaceOverride: platform
+
+loki:
+  auth_enabled: false
+
+  server:
+    http_listen_port: 3100
+    grpc_listen_port: 9096
+
+  commonConfig:
+    replication_factor: 1
+
+  storage:
+    type: s3
+    bucketNames:
+      chunks: loki
+      ruler: loki
+      admin: loki
+    s3:
+      endpoint: http://minio.tool.svc.cluster.local:9000
+      region: us-east-1
+      secretAccessKey: "123@1234"
+      accessKeyId: minio
+      s3ForcePathStyle: true
+      insecure: true
+
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+
+  limits_config:
+    retention_period: 72h  # 3 days
+    volume_enabled: true
+
+  ruler:
+    alertmanager_url: http://localhost:9093
+
+singleBinary:
+  replicas: 1
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+  resources:
+    limits:
+      cpu: 300m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: "retain-storage-class"
+
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+gateway:
+  enabled: false
+
+test:
+  enabled: false
+
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false

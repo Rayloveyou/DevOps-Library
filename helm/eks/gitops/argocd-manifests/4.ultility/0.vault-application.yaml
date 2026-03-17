@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vault
+  namespace: argocd
+  labels:
+    app.kubernetes.io/environment: common
+    app.kubernetes.io/name: vault
+    app.kubernetes.io/part-of: security
+    app.kubernetes.io/tier: infrastructure
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/Onei-Soft/platform
+    targetRevision: main
+    path: charts/vault
+    helm:
+      releaseName: vault
+      valueFiles:
+        - values/vault.yaml
+      values: |
+        server:
+          nodeSelector:
+            node.kubernetes.io/environment: common
+            node.kubernetes.io/business: common
+          tolerations: []
+        injector:
+          nodeSelector:
+            node.kubernetes.io/environment: common
+            node.kubernetes.io/business: common
+          tolerations: []
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: security
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

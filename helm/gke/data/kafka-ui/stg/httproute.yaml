@@ -1,0 +1,45 @@
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: sotaagents-kafka-ui
+  namespace: kafka
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: kong
+    namespace: kong-gateway
+  hostnames:
+  - "kafka.stg.sotaagents.ai"
+  rules:
+  - backendRefs:
+    - kind: Service
+      name: kafka-ui
+      port: 80
+    matches:
+    - path:
+        type: PathPrefix
+        value: "/"
+# ---
+# apiVersion: networking.gke.io/v1
+# kind: HealthCheckPolicy
+# metadata:
+#   name: lb-healthcheck-kafka-ui
+#   namespace: kafka-ui
+# spec:
+#   default:
+#     checkIntervalSec: 10
+#     timeoutSec: 5
+#     healthyThreshold: 1
+#     unhealthyThreshold: 3
+#     logConfig:
+#       enabled: true
+#     config:
+#       type: HTTP
+#       httpHealthCheck:
+#         port: 8080
+#         portName: http
+#         requestPath: /
+#   targetRef:
+#     group: ""
+#     kind: Service
+#     name: kafka-ui

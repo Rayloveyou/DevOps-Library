@@ -1,0 +1,81 @@
+loki:
+  storage:
+    type: filesystem
+    filesystem:
+      chunks_directory: /var/loki/chunks
+      rules_directory: /var/loki/rules
+
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: "ebs-gp3"
+
+  schemaConfig:
+    configs:
+      - from: 2020-10-24
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+  commonConfig:
+    replication_factor: 1
+
+  storage_config:
+    tsdb_shipper:
+      active_index_directory: /var/loki/tsdb-index
+      cache_location: /var/loki/tsdb-cache
+
+  limits_config:
+    retention_period: 168h  # 7 days
+
+  compactor:
+    working_directory: /var/loki/compactor
+    compaction_interval: 10m
+    retention_enabled: true
+    retention_delete_delay: 2h
+    retention_delete_worker_count: 150
+    delete_request_store: filesystem
+
+  auth_enabled: false
+
+deploymentMode: 'SingleBinary<->SimpleScalable'
+
+singleBinary:
+  enabled: true
+  replicas: 1
+  autoscaling:
+    enabled: false
+  resources:
+    requests:
+      memory: "500Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+  tolerations:
+    - key: "dedicated"
+      operator: "Equal"
+      value: "application"
+      effect: "NoSchedule"
+    - key: "dedicated"
+      operator: "Equal"
+      value: "gha-runner"
+      effect: "NoSchedule"
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: "ebs-gp3"
+chunksCache:
+  tolerations:
+    - key: "dedicated"
+      operator: "Equal"
+      value: "application"
+      effect: "NoSchedule"
+    - key: "dedicated"
+      operator: "Equal"
+      value: "gha-runner"
+      effect: "NoSchedule"
+  allocatedMemory: 1024
+  connectionLimit: 2048

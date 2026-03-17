@@ -1,0 +1,149 @@
+# ArgoCD Applications Registry
+# Define all your apps here - ArgoCD will manage them
+
+# =============================================================================
+# Projects - Logical grouping with access control
+# =============================================================================
+projects:
+  # Default project (built-in)
+  # default: already exists
+
+  # Example: Production project
+  production:
+    namespace: argocd
+    description: Production applications
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    sourceRepos:
+      - '*'  # Or restrict to specific repos
+    destinations:
+      - namespace: 'prod-*'
+        server: https://kubernetes.default.svc
+    clusterResourceWhitelist:
+      - group: '*'
+        kind: '*'
+    namespaceResourceWhitelist:
+      - group: '*'
+        kind: '*'
+
+  # Example: Staging project
+  staging:
+    namespace: argocd
+    description: Staging applications
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    sourceRepos:
+      - '*'
+    destinations:
+      - namespace: 'staging-*'
+        server: https://kubernetes.default.svc
+      - namespace: 'staging-*'
+        server: https://staging-cluster-ip  # Remote cluster
+    clusterResourceWhitelist:
+      - group: '*'
+        kind: '*'
+
+# =============================================================================
+# Applications
+# =============================================================================
+applications:
+  # -------------------------------------------------------------------------
+  # Example: Self-managing ArgoCD Apps (App of Apps pattern)
+  # -------------------------------------------------------------------------
+  argocd-apps:
+    namespace: argocd
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    project: default
+    source:
+      repoURL: 'https://github.com/your-org/your-repo'
+      targetRevision: main
+      path: helm-charts/gke/gitops/argocd-apps
+      helm:
+        valueFiles:
+          - values.yaml
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: argocd
+    syncPolicy:
+      automated:
+        prune: false      # Don't delete resources removed from Git
+        selfHeal: true    # Auto-fix drift
+      syncOptions:
+        - CreateNamespace=true
+
+  # -------------------------------------------------------------------------
+  # Example: Backend Application
+  # -------------------------------------------------------------------------
+  my-backend:
+    namespace: argocd
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    project: production
+    source:
+      repoURL: 'https://github.com/your-org/your-repo'
+      targetRevision: main
+      path: helm-charts/my-backend
+      helm:
+        valueFiles:
+          - values.yaml
+          - overrides/prod.yaml  # Environment override
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: prod-backend
+    syncPolicy:
+      automated:
+        prune: false
+        selfHeal: true
+      syncOptions:
+        - CreateNamespace=true
+
+  # -------------------------------------------------------------------------
+  # Example: Frontend Application
+  # -------------------------------------------------------------------------
+  my-frontend:
+    namespace: argocd
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    project: production
+    source:
+      repoURL: 'https://github.com/your-org/your-repo'
+      targetRevision: main
+      path: helm-charts/my-frontend
+      helm:
+        valueFiles:
+          - values.yaml
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: prod-frontend
+    syncPolicy:
+      automated:
+        prune: false
+        selfHeal: true
+      syncOptions:
+        - CreateNamespace=true
+
+  # -------------------------------------------------------------------------
+  # Example: Multi-source Application (external Helm repo + local values)
+  # -------------------------------------------------------------------------
+  # external-chart:
+  #   namespace: argocd
+  #   project: default
+  #   sources:
+  #     - repoURL: https://charts.bitnami.com/bitnami
+  #       chart: redis
+  #       targetRevision: 18.0.0
+  #       helm:
+  #         releaseName: redis
+  #         valueFiles:
+  #           - $values/helm/redis/values.yaml
+  #     - repoURL: 'https://github.com/your-org/your-repo'
+  #       targetRevision: main
+  #       ref: values
+  #   destination:
+  #     server: https://kubernetes.default.svc
+  #     namespace: redis
+  #   syncPolicy:
+  #     automated:
+  #       prune: false
+  #       selfHeal: true

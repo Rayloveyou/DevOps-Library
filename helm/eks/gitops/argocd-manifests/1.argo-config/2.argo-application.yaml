@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd-self
+  namespace: argocd
+  labels:
+    app.kubernetes.io/environment: common
+    app.kubernetes.io/name: argocd-self
+    app.kubernetes.io/part-of: argo-cd
+    app.kubernetes.io/tier: infrastructure
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/Onei-Soft/platform
+    targetRevision: main
+    path: charts/argo-cd
+    helm:
+      releaseName: argocd
+      valueFiles:
+        - values/argocd.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

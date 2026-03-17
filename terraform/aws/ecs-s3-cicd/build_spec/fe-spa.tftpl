@@ -1,0 +1,47 @@
+version: 0.2
+
+env:
+  shell: bash
+  secrets-manager:
+    GITHUB_TOKEN: $GITHUB_TOKEN_SECRET_NAME
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+    commands:
+      - echo "Using Node:" $(node -v)
+      - yarn -v || true
+
+  pre_build:
+    on-failure: ABORT
+    commands:
+      - echo "Start pre build phase"
+      - export REPO_NAME=$(jq -r '.repo_name' metadata.json)
+      - export BRANCH_NAME=$(jq -r '.branch_name' metadata.json)
+      - export COMMIT_HASH=$(jq -r '.commit_id' metadata.json)
+      - echo "GITHUB_TOKEN is set"
+      - mkdir working_dir && cd working_dir
+      - git clone https://oauth2:$GITHUB_TOKEN@github.com/$REPO_NAME .
+      - git checkout $BRANCH_NAME
+      - aws --version
+
+  build:
+    commands:
+      - node -v
+      - ls -la
+      - echo "Build started on" $(date) "at commitID:" $COMMIT_HASH
+      - echo "Adding ENV, config..."
+      - aws secretsmanager get-secret-value --secret-id $ENV_SECRET_NAME --query SecretString --output text --region $AWS_REGION | jq -r 'to_entries[] | "\(.key)=\(.value)"' > .env
+      - cat .env
+      - yarn install
+      - yarn build
+
+  post_build:
+    commands:
+      - echo "Build completed on" $(date)
+      - echo "Deploy to S3 bucket:" $S3_BUCKET
+      - cd dist/
+      - ls -la
+      - aws s3 sync ./ s3://$S3_BUCKET/
+      - aws cloudfront create-invalidation --distribution-id $CLOUDFRONT_DISTRIBUTION_ID --paths "/*"

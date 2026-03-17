@@ -1,0 +1,18 @@
+{{- range .Values.backends }}
+{{- if .servicePort }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .name }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .servicePort }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app: {{ .name }}
+{{- end }}
+{{- end }}

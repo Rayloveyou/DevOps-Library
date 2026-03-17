@@ -1,0 +1,22 @@
+# NOTE: This ConfigMap is NOT REQUIRED when using EKS API authentication mode.
+# EKS API mode uses aws_eks_access_entry resources in Terraform instead.
+# This file is kept for reference only.
+#
+# If you need to use ConfigMap authentication mode, uncomment below:
+#
+# apiVersion: v1
+# kind: ConfigMap
+# metadata:
+#   name: aws-auth
+#   namespace: kube-system
+# data:
+#   mapRoles: |
+#     - rolearn: arn:aws:iam::651706741325:role/Onedns-EKS-NodeRole-Common
+#       username: system:node:{{EC2PrivateDNSName}}
+#       groups:
+#         - system:bootstrappers
+#         - system:nodes
+#   mapUsers: |
+#     []
+#   mapAccounts: |
+#     []

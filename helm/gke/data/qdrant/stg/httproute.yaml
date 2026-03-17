@@ -1,0 +1,21 @@
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: sotaagents-qdrant-ui
+  namespace: qdrant
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: kong
+    namespace: kong-gateway
+  hostnames:
+  - "qdrant.stg.sotaagents.ai"
+  rules:
+  - backendRefs:
+    - kind: Service
+      name: qdrant
+      port: 6333
+    matches:
+    - path:
+        type: PathPrefix
+        value: "/dashboard"

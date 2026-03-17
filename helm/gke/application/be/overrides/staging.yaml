@@ -1,0 +1,115 @@
+backends:
+  - name: chartx-api
+    image: us-central1-docker.pkg.dev/notex-445302/staging-chartx/be:api-6442d04
+    healthcheck:
+      enabled: true
+      path: /v1/health
+      initialDelaySeconds: 30
+      livenessInitialDelaySeconds: 60
+      periodSeconds: 10
+      failureThreshold: 3
+      livenessFailureThreshold: 5
+    # replicas managed by HPA - see autoscaling.minReplicas below
+    command: []
+    servicePort: "3333"
+    nodeSelector:
+      type: notex-application
+    volumes:
+      enabled: false
+    tolerations:
+    - key: "type"
+      operator: "Equal"
+      value: "notex-application"
+      effect: "NoSchedule"
+    affinity: {}
+    resources:
+      requests:
+        cpu: 200m
+        memory: 800Mi
+      limits:
+        cpu: 500m
+        memory: 1200Mi
+    autoscaling:
+      minReplicas: 1
+      maxReplicas: 3
+      targetCPUUtilizationPercentage: 70
+      targetMemoryUtilizationPercentage: 80
+
+  - name: chartx-celery
+    image: us-central1-docker.pkg.dev/notex-445302/staging-chartx/be:celery-6442d04
+    replicas: 1
+    healthcheck:
+      enabled: false
+    command: []
+    nodeSelector:
+      type: notex-application
+    resources:
+      requests:
+        cpu: 200m
+        memory: 800Mi
+      limits:
+        cpu: 1000m
+        memory: 1200Mi
+    volumes:
+      enabled: false
+    tolerations:
+    - key: "type"
+      operator: "Equal"
+      value: "notex-application"
+      effect: "NoSchedule"
+
+  # - name: chartx-flower
+  #   image: us-central1-docker.pkg.dev/notex-445302/prod-notex-all/prod-notex-be:flower-49aa9fa
+  #   replicas: 0
+  #   healthcheck:
+  #     enabled: true
+  #     path: /flower/
+  #   servicePort: "5555"
+  #   command: []
+  #   nodeSelector:
+  #     type: notex-application
+  #   resources:
+  #     requests:
+  #       cpu: "200m"
+  #       memory: "256Mi"
+  #     limits:
+  #       cpu: "500m"
+  #       memory: "512Mi"
+  #   volumes:
+  #     enabled: true
+  #     storageClassName: standard-rwo
+  #   tolerations:
+  #   - key: "type"
+  #     operator: "Equal"
+  #     value: "notex-application"
+  #     effect: "NoSchedule"
+  #   autoscaling:
+  #     enabled: false
+
+      
+secretName: &secretName chartx-api
+
+externalSecrets:
+  - name: *secretName
+    secretName: *secretName
+    clusterSecretStoreName: sota-agents-cluster-store
+    secretManagerName: staging-chartx-api
+    refreshInterval: 1m
+
+HTTPRoute:
+  enabled: true
+  parentRefs:
+    - name: kong
+      namespace: kong-gateway
+  hostnames:
+    - stg-api.chartx.jp
+  backendName: chartx-api
+  backendPort: 3333
+
+HealthCheckPolicy:
+  enabled: false
+
+serviceAccount:
+  create: true
+  name: "chartx-backend-sa"
+

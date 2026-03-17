@@ -1,0 +1,47 @@
+alertmanager:
+  enabled: false
+
+pushgateway:
+  enabled: false
+
+server:
+  persistentVolume:
+    enabled: true
+    accessModes:
+      - ReadWriteOnce
+    size: 8Gi
+    storageClass: "gp2"
+
+prometheus:
+  prometheusSpec:
+    podMonitorSelector:
+      matchLabels:
+        prometheus: "true"
+
+extraScrapeConfigs: |
+  - job_name: 'gha-runner-controller'
+    kubernetes_sd_configs:
+      - role: endpoints
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_namespace]
+        action: keep
+        regex: actions-runner-system
+      - source_labels: [__meta_kubernetes_service_name]
+        action: keep
+        regex: gha-runner-scale-set-controller-metrics
+      - source_labels: [__meta_kubernetes_endpoint_port_name]
+        action: keep
+        regex: http-metrics
+  - job_name: 'gha-runner-scale-set'
+    kubernetes_sd_configs:
+      - role: endpoints
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_namespace]
+        action: keep
+        regex: actions-runner-system
+      - source_labels: [__meta_kubernetes_service_name]
+        action: keep
+        regex: gha-runner-scale-set-metrics
+      - source_labels: [__meta_kubernetes_endpoint_port_name]
+        action: keep
+        regex: http-metrics

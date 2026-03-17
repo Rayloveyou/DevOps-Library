@@ -1,0 +1,97 @@
+loki:
+  enabled: true
+  resources: 
+    limits:
+      cpu: 1000m
+      memory: 1000Mi
+    requests:
+      cpu: 400m 
+      memory: 400Mi
+  persistence:
+    enabled: true
+    accessModes:
+    - ReadWriteOnce
+    size: 50Gi
+    storageClassName: standard-rwo
+  nodeSelector:
+    instance_type: common
+  config:
+    ruler:
+      storage:
+        type: local
+        local:
+          directory: /tmp/rules
+      rule_path: /tmp/scratch
+      alertmanager_url: http://monitoring-grafana
+      ring:
+        kvstore:
+          store: inmemory
+      enable_api: true
+    limits_config:
+      retention_period: 72h
+      enforce_metric_name: false
+      reject_old_samples: true
+      reject_old_samples_max_age: 72h
+      max_entries_limit_per_query: 5000
+    schema_config:
+      configs:
+      - from: 2020-10-24
+        store: boltdb-shipper
+        object_store: filesystem
+        schema: v11
+        index:
+          prefix: index_
+          period: 24h
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9095
+    storage_config:
+      boltdb_shipper:
+        active_index_directory: /data/loki/boltdb-shipper-active
+        cache_location: /data/loki/boltdb-shipper-cache
+        cache_ttl: 24h         # Can be increased for faster performance over longer query periods, uses more disk space
+        shared_store: filesystem
+      filesystem:
+        directory: /data/loki/chunks
+    chunk_store_config:
+      max_look_back_period: 0s
+      # max_size: 10GB
+    table_manager:
+      retention_deletes_enabled: true
+      retention_period: 72h
+    compactor:
+      working_directory: /data/loki/boltdb-shipper-compactor
+      shared_store: filesystem
+      compaction_interval: 10m
+      retention_enabled: true
+      retention_delete_delay: 1h
+      retention_delete_worker_count: 150
+
+promtail:
+  enabled: true
+  tolerations:
+  - operator: Exists
+    effect: NoExecute
+  - operator: Exists
+    effect: NoSchedule
+  config:
+    logLevel: info
+    serverPort: 3101
+    clients:
+      - url: http://{{ .Release.Name }}:3100/loki/api/v1/push
+
+
+fluent-bit:
+  enabled: false
+
+grafana:
+  enabled: false
+
+prometheus:
+  enabled: false
+
+filebeat:
+  enabled: false
+
+logstash:
+  enabled: false

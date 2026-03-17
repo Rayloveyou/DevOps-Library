@@ -1,0 +1,14 @@
+# File: Dockerfile.celery
+# FROM ai-notex-base:latest
+FROM us-central1-docker.pkg.dev/notex-445302/staging-notex/notex-base:latest
+
+COPY . .
+
+CMD ["celery", "-A", "app.celery_tasks.worker", "worker", "-l", "INFO", \
+     "--concurrency", "2", \
+     "--pool=prefork", \
+     "--max-tasks-per-child=100", \
+     "-n", "worker@%h", \
+     "--events", \
+     "--heartbeat-interval=30", \
+     "-Ofair"]

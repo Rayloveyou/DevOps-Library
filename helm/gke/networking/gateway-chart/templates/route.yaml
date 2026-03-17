@@ -1,0 +1,28 @@
+{{- range .Values.route }}
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: notex-external-http
+    namespace: gateway
+  hostnames: {{ .hostnames| toYaml  | nindent 4 }}
+  rules:
+  {{- range .rules }}
+  - backendRefs:
+    {{- range .backendRefs }}
+      - name: {{ .name }}
+        port: {{ .port }}
+    {{- end }}
+    matches:
+    {{- range .matches }}
+      - path:
+          type: {{ .path.type }}
+          value: {{ .path.value }}
+    {{- end}}
+  {{- end }}
+---
+{{- end }}

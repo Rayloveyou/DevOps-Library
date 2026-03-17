@@ -1,0 +1,35 @@
+---
+### JWT authentication plugin ###
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: jwt-authentication
+  namespace: test
+plugin: jwt
+config:
+  uri_param_names:
+  - paramName_2.2.x
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hung-jwt
+  namespace: test
+  labels:
+    konghq.com/credential: jwt
+stringData:
+  # algorithm: HS256
+  secret: secret # the jwt secret
+  key: the_issuer ## The iss in the jwt
+---
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: hung
+  namespace: test
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: hung
+credentials:
+- hung-jwt
+### End of JWT authentication plugin ###

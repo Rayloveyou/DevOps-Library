@@ -1,0 +1,17 @@
+apiVersion: v2
+name: sotaris
+description: A Helm chart for SotaRIS Frontend Service
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - ris
+  - frontend
+  - react
+  - medical
+home: https://github.com/sotatek/swat-medai
+sources:
+  - https://github.com/sotatek/swat-medai
+maintainers:
+  - name: Sotatek Team
+    email: dev@sotatek.com

@@ -1,0 +1,110 @@
+fullnameOverride: keycloak
+image:
+  repository: vcr.vngcloud.vn/109965-pacsai/keycloak
+  tag: 26.2.0.0-rc1
+
+registrySecret:
+  create: true
+  name: keycloak-registry-secret
+  registry: "vcr.vngcloud.vn"
+  username: "109965-sotatek_dev"
+  password: "j9pWzrMIWssZPLLDWWmvnx4VIgbYcF3w"
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  imagePullSecrets:
+    - name: keycloak-registry-secret
+
+nodeSelector:
+  type: tool
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: tool
+    effect: NoSchedule
+
+podAnnotations:
+  reloader.stakater.com/auto: "true"
+
+pvc:
+  - name: keycloak-realms
+    size: 2Gi
+    storageClassName: retain-storage-class
+  - name: keycloak-themes
+    size: 2Gi
+    storageClassName: retain-storage-class
+
+env:
+  KC_BOOTSTRAP_ADMIN_USERNAME: "admin"
+  KC_BOOTSTRAP_ADMIN_PASSWORD: "U290YXRla0AyMDI2"
+  KC_DB: "postgres"
+  KC_DB_URL_HOST: "10.16.1.24"
+  KC_DB_PORT: "5432"
+  KC_DB_URL_DATABASE: "keycloak_db"
+  KC_DB_USERNAME: "keycloak_user" 
+  KC_DB_PASSWORD: "sotatek2026"
+  KC_HTTP_ENABLED: "true"
+  KC_HOSTNAME_STRICT: "false"
+  KC_PROXY_HEADERS: "xforwarded"
+
+service:
+  ports:
+    - port: 8080
+      name: http
+      protocol: TCP
+      targetPort: 8080
+    - port: 9000
+      name: metrics
+      protocol: TCP
+      targetPort: 9000
+
+args:
+  - "start"
+  - "--hostname=https://keycloak.ttytphuxuyen-stg.sotamed.ai"
+  - "--import-realm"
+
+volumeMounts:
+  - name: keycloak-realms-volume
+    mountPath: /opt/keycloak/data/import
+
+volumes:
+  - name: keycloak-realms-volume
+    configMap:
+      name: keycloak-realm
+
+resources:
+  limits:
+    cpu: "1"
+    memory: "1536Mi"
+  requests:
+    cpu: "250m"
+    memory: "768Mi"
+
+commonLabels:
+  code: "service"
+  type: "tool"
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+  hosts:
+    - host: keycloak.ttytphuxuyen-stg.sotamed.ai
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: keycloak-tls-stg
+      hosts:
+        - keycloak.ttytphuxuyen-stg.sotamed.ai

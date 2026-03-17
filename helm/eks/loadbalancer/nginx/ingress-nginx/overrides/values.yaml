@@ -1,0 +1,71 @@
+# Ingress-Nginx - EKS Override Values
+# Pattern 2: NLB + ingress-nginx + cert-manager
+
+controller:
+  # Ingress class name
+  ingressClass: nginx
+  ingressClassResource:
+    name: nginx
+    default: true
+
+  # Replica count for HA
+  replicaCount: 2
+
+  # NLB Service configuration
+  service:
+    type: LoadBalancer
+    annotations:
+      # Use NLB instead of CLB
+      service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+      # Use external NLB (internet-facing)
+      service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+      # Cross-zone load balancing
+      service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+      # Target type: instance (default) or ip
+      service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+      # Health check settings
+      service.beta.kubernetes.io/aws-load-balancer-healthcheck-protocol: "HTTP"
+      service.beta.kubernetes.io/aws-load-balancer-healthcheck-path: "/healthz"
+      service.beta.kubernetes.io/aws-load-balancer-healthcheck-port: "10254"
+
+    # Enable TLS passthrough to handle SSL at ingress level
+    # externalTrafficPolicy: Local  # Preserve client IP
+
+  # Metrics for Prometheus
+  metrics:
+    enabled: true
+    service:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "10254"
+    serviceMonitor:
+      enabled: false  # Enable if using Prometheus Operator
+
+  # Admission webhooks
+  admissionWebhooks:
+    enabled: true
+
+  # Resource limits
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Pod disruption budget
+  # podDisruptionBudget:
+  #   enabled: true
+  #   minAvailable: 1
+
+  # Affinity for spreading across nodes
+  # affinity:
+  #   podAntiAffinity:
+  #     preferredDuringSchedulingIgnoredDuringExecution:
+  #       - weight: 100
+  #         podAffinityTerm:
+  #           labelSelector:
+  #             matchLabels:
+  #               app.kubernetes.io/name: ingress-nginx
+  #           topologyKey: kubernetes.io/hostname

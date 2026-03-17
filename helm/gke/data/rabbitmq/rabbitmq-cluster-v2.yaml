@@ -1,0 +1,38 @@
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: prod-notex-rabbitmq-v2
+  namespace: rabbitmq
+spec:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+  persistence:
+    storageClassName: standard-rwo
+    storage: 50Gi
+---
+kind: HTTPRoute
+apiVersion: gateway.networking.k8s.io/v1beta1
+metadata:
+  name: prod-notex-rabbitmq-v2
+  namespace: rabbitmq
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: notex-external-http
+    namespace: gateway
+  hostnames:
+  - "rabbitmq.notexapp.com"
+  rules:
+  - backendRefs:
+    - name: prod-notex-rabbitmq-v2
+      port: 15672
+    matches:
+    - path:
+        type: PathPrefix
+        value: "/"

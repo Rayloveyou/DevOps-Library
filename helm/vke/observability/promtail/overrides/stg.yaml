@@ -1,0 +1,54 @@
+# Promtail overrides for STG cluster
+# DaemonSet on all nodes (app, platform, tool)
+
+namespace: platform
+
+nodeSelector: {}
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: platform
+    effect: NoSchedule
+  - key: dedicated
+    operator: Equal
+    value: app
+    effect: NoSchedule
+  - key: dedicated
+    operator: Equal
+    value: tool
+    effect: NoSchedule
+
+daemonset:
+  enabled: true
+
+deployment:
+  enabled: false
+
+config:
+  logLevel: info
+  serverPort: 3101
+  clients:
+    - url: http://loki:3100/loki/api/v1/push
+
+  snippets:
+    pipelineStages:
+      - docker: {}
+      - cri: {}
+      - regex:
+          expression: '^(?P<time>\S+) (?P<stream>stdout|stderr) (?P<flags>\S+) (?P<content>.*)$'
+      - timestamp:
+          source: time
+          format: RFC3339Nano
+      - labels:
+          stream:
+      - output:
+          source: content
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi

@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pgadmin4
+  namespace: argocd
+  labels:
+    app.kubernetes.io/environment: common
+    app.kubernetes.io/name: pgadmin4
+    app.kubernetes.io/part-of: utility
+    app.kubernetes.io/tier: infrastructure
+spec:
+  project: infrastructure
+  source:
+    repoURL: https://github.com/Onei-Soft/platform
+    targetRevision: main
+    path: charts/pgadmin4
+    helm:
+      releaseName: pgadmin4
+      valueFiles:
+        - values/pgadmin4.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: utility
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

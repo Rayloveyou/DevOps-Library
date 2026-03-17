@@ -1,0 +1,7 @@
+reloader:
+  deployment:
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: platform
+        effect: NoSchedule

@@ -1,0 +1,10 @@
+replicas: 1
+serviceAccount:
+  create: true
+  name: "karpenter"
+  annotations: 
+    eks.amazonaws.com/role-arn: "arn:aws:iam::115228050885:role/datnx-eks-staging-karpenter-controller"
+settings:
+  clusterName: "datnx-eks-staging"
+  clusterEndpoint: "https://B5F1E483BE2E8273B7FFEBD8F2EE328E.gr7.us-east-1.eks.amazonaws.com"
+  interruptionQueue: "datnx-eks-staging-karpenter-interruption"

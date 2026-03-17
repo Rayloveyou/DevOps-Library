@@ -1,0 +1,60 @@
+# Promtail Configuration for Platform Namespace
+
+# Namespace
+namespace: platform
+
+# Node scheduling for Promtail (DaemonSet - deploy on all nodes)
+nodeSelector: {}  # No nodeSelector to allow all nodes
+
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: platform
+    effect: NoSchedule
+  - key: dedicated
+    operator: Equal
+    value: app
+    effect: NoSchedule
+  - key: dedicated
+    operator: Equal
+    value: tool
+    effect: NoSchedule
+
+# Enable DaemonSet
+daemonset:
+  enabled: true
+
+# Disable Deployment
+deployment:
+  enabled: false
+
+# Promtail configuration
+config:
+  logLevel: info
+  serverPort: 3101
+  clients:
+    - url: http://loki:3100/loki/api/v1/push
+  
+  # Promtail configuration for log collection
+  snippets:
+    pipelineStages:
+      - docker: {}
+      - cri: {}
+      - regex:
+          expression: '^(?P<time>\S+) (?P<stream>stdout|stderr) (?P<flags>\S+) (?P<content>.*)$'
+      - timestamp:
+          source: time
+          format: RFC3339Nano
+      - labels:
+          stream:
+      - output:
+          source: content
+
+# Resources for Promtail
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi

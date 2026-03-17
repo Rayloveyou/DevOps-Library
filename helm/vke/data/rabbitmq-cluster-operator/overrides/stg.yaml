@@ -1,0 +1,142 @@
+global:
+  defaultStorageClass: "retain-storage-class"
+
+rabbitmqImage:
+  repository: bitnamilegacy/rabbitmq
+credentialUpdaterImage:
+  repository: bitnamilegacy/rabbitmq-credential-updater
+
+clusterOperator:
+  image:
+    repository: bitnamilegacy/rabbitmq-cluster-operator
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+msgTopologyOperator:
+  image:
+    repository: bitnamilegacy/rmq-messaging-topology-operator
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+
+# Deploy RabbitMQ Cluster Instance
+extraDeploy:
+  # Secret cho default user credentials
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: rabbitmq-cluster-default-user
+    type: Opaque
+    stringData:
+      username: guest
+      password: "guest"
+      default_user.conf: |
+        default_user = guest
+        default_pass = guest
+
+  # RabbitMQ Cluster Instance - STG: 1 replica, reduced resources
+  - apiVersion: rabbitmq.com/v1beta1
+    kind: RabbitmqCluster
+    metadata:
+      name: rabbitmq-cluster
+    spec:
+      replicas: 1
+
+      image: bitnamilegacy/rabbitmq:4.1.3-debian-12-r1
+
+      persistence:
+        storageClassName: "retain-storage-class"
+        storage: 5Gi
+
+      resources:
+        requests:
+          cpu: 200m
+          memory: 512Mi
+        limits:
+          cpu: 500m
+          memory: 1Gi
+
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+
+      rabbitmq:
+        additionalConfig: |
+          cluster_partition_handling = autoheal
+          log.console.level = info
+
+  # Ingress for RabbitMQ Management UI - STG
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      name: rabbitmq-management-ingress
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt-prod
+        nginx.ingress.kubernetes.io/ssl-redirect: "true"
+        nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+        nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+        nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+        nginx.ingress.kubernetes.io/proxy-connect-timeout: "600"
+    spec:
+      ingressClassName: nginx
+      rules:
+        - host: rabbitmq.ttytphuxuyen-stg.sotamed.ai
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: rabbitmq-cluster
+                    port:
+                      number: 15672
+      tls:
+        - hosts:
+            - rabbitmq.ttytphuxuyen-stg.sotamed.ai
+          secretName: rabbitmq-management-tls-stg
+
+  # Secret cho admin user credentials
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: rabbitmq-admin-user-credentials
+    type: Opaque
+    stringData:
+      username: admin
+      password: "admin"
+
+  # Admin user
+  - apiVersion: rabbitmq.com/v1beta1
+    kind: User
+    metadata:
+      name: admin-user
+    spec:
+      rabbitmqClusterReference:
+        name: rabbitmq-cluster
+      importCredentialsSecret:
+        name: rabbitmq-admin-user-credentials
+      tags:
+        - administrator
+
+  # Permissions cho admin
+  - apiVersion: rabbitmq.com/v1beta1
+    kind: Permission
+    metadata:
+      name: admin-user-permission
+    spec:
+      vhost: /
+      userReference:
+        name: admin-user
+      permissions:
+        write: ".*"
+        configure: ".*"
+        read: ".*"
+      rabbitmqClusterReference:
+        name: rabbitmq-cluster

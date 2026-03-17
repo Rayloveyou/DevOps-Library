@@ -1,0 +1,19 @@
+#Template for node
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default-nodeclass
+spec:
+  amiFamily: AL2023
+  role: datnx-eks-staging-karpenter-node
+  amiSelectorTerms:
+    - id: ami-0a80fadb0da163669
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: datnx-eks-staging
+  securityGroupSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: datnx-eks-staging
+  tags: 
+    karpenter.sh/discovery: datnx-eks-staging
+    project: datnx-lab

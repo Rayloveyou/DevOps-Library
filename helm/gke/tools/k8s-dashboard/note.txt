@@ -1,0 +1,4 @@
+helm install k8s-dashboard ./kubernetes-dashboard-7.10.0.tgz -f values.yaml -f values.override.yaml -n k8s-dashboard
+
+create dev-user:
+kubectl apply -f users/dev-user.yaml

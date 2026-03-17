@@ -1,0 +1,66 @@
+FROM python:3.11.13-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    poppler-utils \
+    ffmpeg \
+    libsm6 \
+    libxext6 \
+    tesseract-ocr \
+    libtesseract-dev \
+    wget \
+    libglib2.0-0 \
+    libnss3 \
+    libnspr4 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libdbus-1-3 \
+    libxcb1 \
+    libxkbcommon0 \
+    libx11-6 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxrandr2 \
+    libgbm1 \
+    libpango-1.0-0 \
+    libcairo2 \
+    libasound2 \
+    libatspi2.0-0 \
+    antiword \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
+    imagemagick \
+    fontconfig \
+    fonts-liberation \
+    g++ \
+    libprotobuf-dev \
+    protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+
+# Copy Python project files
+COPY pyproject.toml uv.lock ./
+
+# Create virtual environment and install dependencies
+RUN uv sync --frozen --no-cache && \
+    uv run playwright install --with-deps chromium
+
+# Add uv's virtual environment to PATH
+ENV PATH="/app/.venv/bin:$PATH"
+
+# Create user and set permissions
+RUN groupadd -r appuser && useradd -r -g appuser -u 1000 appuser && \
+    mkdir -p /app/logs /app/uploads /app/celery_tasks/logs /home/appuser/.cache && \
+    chown -R appuser:appuser /app /home/appuser
+
+# USER appuser

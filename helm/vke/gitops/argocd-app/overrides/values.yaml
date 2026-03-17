@@ -1,0 +1,380 @@
+namespace: platform
+repoURL: https://github.com/sotatek-dev/MedAI-argo-apps.git
+project: medai
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+  syncOptions:
+    - CreateNamespace=true
+apps:
+ ##### FE #####
+ - name: ris-web
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/ris-web 
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: ris-admin
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/ris-admin
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: patient-portal
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/patient-portal
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: pacs-web
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/pacs-web
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+##### BE #####
+ - name: ris-api
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/ris-api
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: office-converter
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/office-converter
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: modality-emulator
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/modality-emulator
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: esign
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/esign
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: dicom-service
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/dicom-service
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: pdf-service
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/pdf-service
+     valueFiles:
+       - overrides/prod.yaml
+   syncPolicy:
+     syncOptions:
+       - CreateNamespace=true
+
+  ##### TOOL #####
+ - name: minio
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: tool
+   source:
+     targetRevision: main
+     path: tool/minio
+     valueFiles:
+       - overrides/prod.yaml
+
+ - name: dcm4chee
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: tool
+   source:
+     targetRevision: main
+     path: tool/dcm4chee
+     valueFiles:
+       - overrides/prod.yaml
+
+ - name: keycloak
+   destination:
+     server: https://kubernetes.default.svc
+     namespace: tool
+   source:
+     targetRevision: main
+     path: tool/keycloak
+     valueFiles:
+       - overrides/prod.yaml
+
+ ##### STAGING #####
+ ##### FE - STG #####
+ - name: stg-ris-web
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/ris-web
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-ris-admin
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/ris-admin
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-patient-portal
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/patient-portal
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-pacs-web
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/fe/pacs-web
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ ##### BE - STG #####
+ - name: stg-ris-api
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/ris-api
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-office-converter
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/office-converter
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-modality-emulator
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/modality-emulator
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-esign
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/esign
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-dicom-service
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/dicom-service
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ - name: stg-pdf-service
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: application
+   source:
+     targetRevision: main
+     path: app/be/pdf-service
+     valueFiles:
+       - overrides/stg.yaml
+   syncPolicy:
+     automated:
+       prune: true
+       selfHeal: true
+     syncOptions:
+       - CreateNamespace=true
+
+ ##### TOOL - STG #####
+ - name: stg-minio
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: tool
+   source:
+     targetRevision: main
+     path: tool/minio
+     valueFiles:
+       - overrides/stg.yaml
+
+ - name: stg-dcm4chee
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: tool
+   source:
+     targetRevision: main
+     path: tool/dcm4chee
+     valueFiles:
+       - overrides/stg.yaml
+
+ - name: stg-keycloak
+   project: stg-medai
+   destination:
+     server: https://10.16.1.8:6443
+     namespace: tool
+   source:
+     targetRevision: main
+     path: tool/keycloak
+     valueFiles:
+       - overrides/stg.yaml
+

@@ -1,0 +1,68 @@
+grafana:
+  image: 
+    tag: 12.3.1
+  adminPassword: AdminPassword@123
+  grafana.ini:
+    root_url: "https://grafana.notexapp.com"
+    domain: "grafana.notexapp.com"
+  enabled: true
+  nodeSelector:
+    instance_type: common
+  tolerations:
+  resources:
+    requests:
+      cpu: 300m
+      memory: 500Mi
+    limits:
+      cpu: 1000m
+      memory: 1000Mi
+  persistence:
+    enabled: true
+    type: sts
+    storageClassName: "standard-rwo"
+    accessModes:
+      - ReadWriteOnce
+    size: 20Gi
+    finalizers:
+      - kubernetes.io/pvc-protection
+
+prometheus:
+  nodeSelector:
+    instance_type: common
+  resources:
+    requests:
+      cpu: 500m
+      memory: 500Mi
+    limits:
+      cpu: 1000m
+      memory: 1500Mi
+  prometheusSpec:
+    ## How long to retain metrics
+    retention: 30d
+    storageSpec:
+    ## Using PersistentVolumeClaim
+    ##
+     volumeClaimTemplate:
+       spec:
+         storageClassName: standard-rwo
+         accessModes: ["ReadWriteOnce"]
+         resources:
+           requests:
+             storage: 50Gi
+       selector: {}
+
+prometheusOperator:
+  nodeSelector:
+    instance_type: common
+  affinity: {}
+  tolerations: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 200Mi
+    limits:
+      cpu: 200m
+      memory: 400Mi
+
+alertmanager:
+  enabled: false

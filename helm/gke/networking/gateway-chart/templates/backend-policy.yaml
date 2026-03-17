@@ -1,0 +1,9 @@
+{{- range .Values.backendPolicy }}
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+spec: {{- toYaml .spec | nindent 4 }}
+---
+{{- end }}

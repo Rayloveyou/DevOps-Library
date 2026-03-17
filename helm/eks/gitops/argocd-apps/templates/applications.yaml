@@ -1,0 +1,59 @@
+# ArgoCD Application CRD Generator
+# Iterates over .Values.applications and creates Application resources
+
+{{- range $appName, $appData := .Values.applications }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $appName }}
+  namespace: {{ $appData.namespace | default "argocd" }}
+  {{- with $appData.additionalLabels }}
+  labels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $appData.additionalAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $appData.finalizers }}
+  finalizers:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  # Project reference
+  project: {{ $appData.project | default "default" }}
+
+  # Source configuration (single source)
+  {{- with $appData.source }}
+  source:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Sources configuration (multi-source)
+  {{- with $appData.sources }}
+  sources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Destination cluster/namespace
+  destination:
+    {{- toYaml $appData.destination | nindent 4 }}
+
+  # Sync policy
+  {{- with $appData.syncPolicy }}
+  syncPolicy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  # Optional: revision history limit
+  {{- with $appData.revisionHistoryLimit }}
+  revisionHistoryLimit: {{ . }}
+  {{- end }}
+
+  # Optional: ignore differences
+  {{- with $appData.ignoreDifferences }}
+  ignoreDifferences:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

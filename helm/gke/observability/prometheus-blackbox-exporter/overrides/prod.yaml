@@ -1,0 +1,93 @@
+# Blackbox Exporter values for production
+# Install: helm upgrade --install blackbox-exporter . -n monitoring -f overrides/values.yaml
+
+replicas: 1
+
+# Enable release label for kube-prometheus-stack compatibility
+releaseLabel: true
+
+# Resource limits
+resources:
+  limits:
+    memory: 300Mi
+    cpu: 200m
+  requests:
+    memory: 50Mi
+    cpu: 50m
+
+# Blackbox modules configuration
+config:
+  modules:
+    # HTTP probe - check HTTP/HTTPS endpoints (GET request)
+    http_2xx:
+      prober: http
+      timeout: 10s
+      http:
+        valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+        valid_status_codes: [200, 201, 202, 204, 301, 302, 304]
+        follow_redirects: true
+        preferred_ip_protocol: "ip4"
+
+# ServiceMonitor configuration
+serviceMonitor:
+  # Self-monitoring: scrape Blackbox Exporter's own metrics
+  selfMonitor:
+    enabled: true
+    labels:
+      release: monitoring  # Match Prometheus serviceMonitorSelector
+    interval: 30s
+    scrapeTimeout: 10s
+
+  # Enable ServiceMonitor for probing targets
+  enabled: true
+
+  defaults:
+    labels:
+      release: monitoring  # Match Prometheus serviceMonitorSelector
+    interval: 30s
+    scrapeTimeout: 10s
+    module: http_2xx
+
+  # Define targets to probe
+  targets:
+    # SotaAgents Endpoints
+    - name: sotaagents-landing
+      url: https://sotaagents.ai
+    - name: sotaagents-console
+      url: https://console.sotaagents.ai
+    - name: sotaagents-workspace
+      url: https://workspace.sotaagents.ai
+    - name: sotaagents-sale-console
+      url: https://sale-console.sotaagents.ai
+    - name: sotaagents-sale-workspace
+      url: https://sale-workspace.sotaagents.ai
+
+    - name: sotaagents-ai-api
+      url: https://ai-api.sotaagents.ai/health
+    - name: sotaagents-org-admin-api
+      url: https://org-admin-api.sotaagents.ai/health
+    - name: sotaagents-org-shared-api
+      url: https://org-shared-api.sotaagents.ai/health
+    - name: sotaagents-operation-api
+      url: https://operation-api.sotaagents.ai/health
+    - name: sotaagents-portkey-api
+      url: https://portkey-api.sotaagents.ai
+
+    # NoteX Endpoints
+    - name: notex-agent-api
+      url: https://agent-api.notexapp.com/health
+    - name: notex-api
+      url: https://api.notexapp.com 
+    - name: notex-ui
+      url: https://www.notexapp.com
+    # - name: notex-flower
+    #   url: https://flower.notexapp.com/flower/tasks
+    - name: notex-qdrant
+      url: https://qdrant.notexapp.com
+
+# Node selector and tolerations
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

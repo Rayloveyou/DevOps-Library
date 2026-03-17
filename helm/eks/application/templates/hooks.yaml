@@ -1,0 +1,117 @@
+{{- if .Values.injectEnvironment.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "{{ .Values.fullnameOverride }}-pre-install"
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: vault-cli
+          image: hashicorp/vault:1.20
+          env:
+            - name: VAULT_ADDR
+              value: {{ .Values.vault.address }}
+          command:
+            - "sh"
+            - "-c"
+            - |
+              set -e
+
+              vault login {{ .Values.vault.rootToken }}
+
+              if ! vault kv get secret/{{ .Values.info.project }}/{{ .Values.info.environment }}/{{ .Values.info.service }} > /dev/null 2>&1; then
+                echo "Creating secret ..."
+                vault kv put secret/{{ .Values.info.project }}/{{ .Values.info.environment }}/{{ .Values.info.service }} DEPLOY_ENV=k8s
+              else
+                echo "Secret already exists, skip"
+              fi
+
+              if ! vault read auth/kubernetes/role/{{ .Values.fullnameOverride }}-role > /dev/null 2>&1; then
+                echo "Creating role and policy ..."
+                cat > policy.hcl <<'EOL'
+                path "secret/data/{{ .Values.info.project }}/{{ .Values.info.environment }}/{{ .Values.info.service }}" {
+                  capabilities = ["read"]
+                }
+              EOL
+
+                vault policy write {{ .Values.fullnameOverride }}-policy policy.hcl
+
+                vault write auth/kubernetes/role/{{ .Values.fullnameOverride }}-role \
+                  bound_service_account_names={{ .Values.fullnameOverride }} \
+                  bound_service_account_namespaces={{ .Release.Namespace }} \
+                  policies={{ .Values.fullnameOverride }}-policy \
+                  ttl=1h
+              else
+                echo "Role already exists, skip"
+              fi
+
+              if ! vault read auth/userpass/users/{{ .Release.Namespace }} > /dev/null 2>&1; then
+                echo "Creating user and account policy ..."
+                cat > account-policy.hcl <<'EOL'
+                path "secret/data/{{ .Values.info.project }}/{{ .Values.info.environment }}/*" {
+                  capabilities = ["create", "update", "read", "list"]
+                }
+                path "secret/metadata/{{ .Values.info.project }}/{{ .Values.info.environment }}/*" {
+                  capabilities = ["list"]
+                }
+                path "secret/metadata/{{ .Values.info.project }}/*" {
+                  capabilities = ["list"]
+                }
+                path "secret/metadata/*" {
+                  capabilities = ["list"]
+                }
+              EOL
+
+                vault policy write {{ .Release.Namespace }}-account-policy account-policy.hcl
+
+                vault write auth/userpass/users/{{ .Release.Namespace }} \
+                  password="{{ .Release.Namespace }}" \
+                  policies={{ .Release.Namespace }}-account-policy
+              else
+                echo "User already exists, skip"
+              fi
+---
+{{/*TODO: change to post-rollback when it's supported*/}}
+{{/*TODO: the batch job not apply when remove application*/}}
+{{/*apiVersion: batch/v1*/}}
+{{/*kind: Job*/}}
+{{/*metadata:*/}}
+{{/*  name: "{{ .Values.fullnameOverride }}-post-delete"*/}}
+{{/*  namespace: {{ .Release.Namespace }}*/}}
+{{/*  annotations:*/}}
+{{/*    argocd.argoproj.io/hook: PostDelete*/}}
+{{/*    argocd.argoproj.io/hook-delete-policy: HookSucceeded*/}}
+{{/*    argocd.argoproj.io/sync-wave: '-1'*/}}
+{{/*spec:*/}}
+{{/*  backoffLimit: 0*/}}
+{{/*  template:*/}}
+{{/*    spec:*/}}
+{{/*      restartPolicy: Never*/}}
+{{/*      containers:*/}}
+{{/*        - name: vault-cli*/}}
+{{/*          image: hashicorp/vault:1.20*/}}
+{{/*          env:*/}}
+{{/*            - name: VAULT_ADDR*/}}
+{{/*              value: {{ .Values.vault.address }}*/}}
+{{/*          command:*/}}
+{{/*            - "sh"*/}}
+{{/*            - "-c"*/}}
+{{/*            - |*/}}
+{{/*              set -e*/}}
+
+{{/*              vault login {{ .Values.vault.rootToken }}*/}}
+
+{{/*              vault delete auth/userpass/users/{{ .Release.Namespace }}*/}}
+
+{{/*              vault policy delete {{ .Release.Namespace }}-account-policy*/}}
+
+{{/*              vault delete auth/kubernetes/role/{{ .Values.fullnameOverride }}-role*/}}
+{{- end }}

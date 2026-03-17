@@ -1,0 +1,107 @@
+mode: "deployment"
+
+tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "platform"
+    effect: "NoSchedule"
+
+config:
+  exporters:
+    debug: {}
+    otlp:
+      endpoint: tempo-distributor:4317
+      tls:
+        insecure: true
+    # otlphttp:
+    #   endpoint: tempo-distributed-distributor.tracing.svc.cluster.local:4318
+    #   tls:
+    #     insecure: true
+  
+  processors: 
+    # filter:
+    #   spans:
+    #     exclude:
+    #       match_type: regexp
+    #       attributes:
+    #         - key: http.route
+    #           value: ^/health$
+    #         - key: http.target
+    #           value: ^/health(?:\?.*)?$
+    #         - key: url.path
+    #           value: ^/health
+    #         - key: http.url
+    #           value: ./health(?:\?.)?$
+    #         - key: nestjs.callback
+    #           value: getHello
+
+    # filter/drop_health:
+    #   error_mode: ignore
+    #   traces:
+    #     span:
+    #       - attributes["http.route"] == "/health"
+    #       - attributes["http.target"] == "/health"
+    #       - attributes["url.path"] == "/health"
+    #       - attributes["http.url"] == "/health"
+
+          
+    #       - attributes["http.route"] == "/sui/health"
+    #       - attributes["http.target"] == "/sui/health"
+    #       - attributes["url.path"] == "/sui/health"
+    #       - attributes["http.url"] == "/sui/health"
+          
+
+    batch: {}
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          include_metadata: true
+          endpoint: 0.0.0.0:4318
+          cors:
+            allowed_origins:
+              - "http://*"
+              - "https://*"
+            allowed_headers:
+              - "*"
+    prometheus: 
+      config:
+        scrape_configs:
+          - job_name: opentelemetry-collector
+            scrape_interval: 10s
+            static_configs:
+              - targets:
+                  - ${env:MY_POD_IP}:8888
+  service:
+    telemetry: 
+      logs:
+        level: "debug"
+      metrics:
+        readers:
+          - pull:
+              exporter:
+                prometheus:
+                  host: ${env:MY_POD_IP}
+                  port: 8889
+    pipelines:  
+      traces:
+        exporters:
+          - otlp
+          - debug
+        processors:
+          # - filter/drop_health
+          - batch
+        receivers:
+          - otlp
+
+image:
+  # If you want to use the core image otel/opentelemetry-collector, you also need to change command.name value to otelcol.
+  repository: "otel/opentelemetry-collector"
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: "0.109.0"
+  # When digest is set to a non-empty value, images will be pulled by digest (regardless of tag value).
+  digest: ""
